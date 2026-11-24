@@ -113,8 +113,8 @@ class I18n:
 
     def render(self, template_text: str, templates) -> str:
         options = "".join(
-            f'<option value="{name}">{html.escape(self.text("templates", name))}'
-            "</option>"
+            f'<option value="{name}"{" selected" if name == "random" else ""}>'
+            f'{html.escape(self.text("templates", name))}</option>'
             for name in templates
         )
         sources = "".join(

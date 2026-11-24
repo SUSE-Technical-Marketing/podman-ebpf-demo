@@ -75,7 +75,7 @@ class Settings:
     # many containers and categories are active. Tests disable both.
     feed_gap: float = 0.3
     # An edge disappears after this long without a top_tcp tick.
-    edge_ttl: float = 2.5
+    edge_ttl: float = 5.0
     # Tests drive the parsers directly instead of spawning ig.
     ig_enabled: bool = True
 

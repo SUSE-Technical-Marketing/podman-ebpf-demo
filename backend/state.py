@@ -43,7 +43,7 @@ class State:
         self.history = deque(maxlen=history)
         self.subnet = None
         self._throttled: dict[tuple[str, str], float] = {}
-        self._last_feed = 0.0
+        self._last_feed: float | None = None
 
     # --- inventory ---------------------------------------------------------
 
@@ -139,15 +139,18 @@ class State:
 
     # --- TCP ---------------------------------------------------------------
 
-    def observe_connect(self, event: dict, ts: float):
-        """trace_tcp connect: register the edge eagerly, emit a feed entry."""
+    def observe_connect(self, event: dict, ts: float, now: float | None = None):
+        """trace_tcp connect: register/refresh the edge eagerly, emit a feed entry."""
         ends = self._ends(event)
         if ends is None:
             return None, []
+        seen_at = time.time() if now is None else now
         messages = []
         if ends not in self.edges:
-            self.edges[ends] = Edge(*ends, last_seen=ts)
+            self.edges[ends] = Edge(*ends, last_seen=seen_at)
             messages.append(self._connect(self.edges[ends]))
+        else:
+            self.edges[ends].last_seen = seen_at
         src = self.resolve(event)
         feed = None
         if src:
@@ -222,12 +225,13 @@ class State:
         if container is None and name is None:
             return None
         if category not in ("create", "delete"):
-            if self.feed_gap and ts - self._last_feed < self.feed_gap:
+            if (self.feed_gap and self._last_feed is not None
+                    and ts - self._last_feed < self.feed_gap):
                 return None
             if self.throttle:
                 key = (category, container_id)
-                last = self._throttled.get(key, 0.0)
-                if ts - last < self.throttle:
+                last = self._throttled.get(key)
+                if last is not None and ts - last < self.throttle:
                     return None
                 self._throttled[key] = ts
             self._last_feed = ts

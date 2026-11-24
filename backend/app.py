@@ -73,7 +73,7 @@ class Backend:
 
     # --- lifecycle ---------------------------------------------------------
 
-    async def start(self):
+    async def prepare(self):
         await self.podman.open()
         network = await self.podman.network()
         subnet = ipaddress.ip_network(network["subnets"][0]["subnet"])
@@ -87,8 +87,14 @@ class Backend:
                 "missing demo images, load the offline archive first: "
                 + ", ".join(missing))
         await self.sync_inventory()
+
+    async def seed(self):
         async with self.lock:
             await self._seed_locked()
+
+    async def start(self):
+        await self.prepare()
+        await self.seed()
 
     async def sync_inventory(self):
         async with self._sync_lock:
@@ -121,8 +127,8 @@ class Backend:
             if event.get("status") in ("start", "died", "remove"):
                 await self.sync_inventory()
 
-    async def tick(self):
-        for message in self.state.tick(time.time()):
+    async def tick(self, now: float | None = None):
+        for message in self.state.tick(time.time() if now is None else now):
             await self.hub.broadcast("traffic", message)
 
     async def ticker(self):
@@ -132,17 +138,21 @@ class Backend:
 
     # --- mutations ---------------------------------------------------------
 
+    async def _seed_one(self, core):
+        await self.podman.delete(core.name)
+        created = await self.podman.create(
+            name=core.name, image=core.image, role=core.role,
+            memory_mb=core.memory_mb, command=core.command,
+            env=core.env, tmpfs=core.tmpfs)
+        await self.podman.start(created)
+        await wait_for_container(self.podman, core.name)
+        await self.sync_inventory()
+
     async def _seed_locked(self):
         present = {c.name for c in self.state.containers.values()}
-        for core in CORE_STACK:
-            if core.name in present:
-                continue
-            await self.podman.delete(core.name)
-            created = await self.podman.create(
-                name=core.name, image=core.image, role=core.role,
-                memory_mb=core.memory_mb, command=core.command,
-                env=core.env, tmpfs=core.tmpfs)
-            await self.podman.start(created)
+        missing = [core for core in CORE_STACK if core.name not in present]
+        if missing:
+            await asyncio.gather(*(self._seed_one(core) for core in missing))
         await self.sync_inventory()
 
     def _next_name(self, base: str) -> str:
@@ -184,8 +194,10 @@ class Backend:
 
     async def reset(self):
         async with self.lock:
-            for container in list(self.state.containers.values()):
-                await self.podman.delete(container.id)
+            running = await self.podman.containers()
+            ids = {c.id for c in self.state.containers.values()} | {c.id for c in running}
+            if ids:
+                await asyncio.gather(*(self.podman.delete(cid) for cid in ids))
             await self.sync_inventory()
             await self._seed_locked()
 
@@ -194,6 +206,8 @@ class Backend:
     async def ingest(self, gadget: str, line: str):
         line = line.strip()
         if not line:
+            return
+        if gadget == "trace_open" and "/tmp/jobs/" not in line:
             return
         try:
             payload = json.loads(line)
@@ -211,7 +225,8 @@ class Backend:
             kind = event.get("type")
             messages = []
             if kind == "connect":
-                feed, messages = self.state.observe_connect(event, ts)
+                feed, messages = self.state.observe_connect(
+                    event, ts, now=time.time())
             elif kind == "accept":
                 feed = self.state.observe_accept(event, ts)
             else:
@@ -303,7 +318,7 @@ async def ws_traffic(request):
 
 async def create_container(request):
     backend = request.app[BACKEND]
-    template = "worker"
+    template = "random"
     raw = await request.text()
     if raw.strip():
         try:
@@ -350,16 +365,23 @@ def create_app(backend: Backend) -> web.Application:
     return app
 
 
+async def _seed_and_trace(backend: Backend):
+    await backend.seed()
+    if backend.settings.ig_enabled:
+        await backend.tracer.run()
+    else:
+        await asyncio.Event().wait()
+
+
 async def serve(settings: Settings) -> int:
     backend = Backend(settings)
-    await backend.start()
+    await backend.prepare()
     runner = web.AppRunner(create_app(backend), access_log=None)
     await runner.setup()
     await web.TCPSite(runner, settings.bind, settings.port).start()
-    tasks = [asyncio.create_task(backend.watch_podman_events()),
+    tasks = [asyncio.create_task(_seed_and_trace(backend)),
+             asyncio.create_task(backend.watch_podman_events()),
              asyncio.create_task(backend.ticker())]
-    if settings.ig_enabled:
-        tasks.append(asyncio.create_task(backend.tracer.run()))
     try:
         done, _ = await asyncio.wait(tasks,
                                      return_when=asyncio.FIRST_COMPLETED)
