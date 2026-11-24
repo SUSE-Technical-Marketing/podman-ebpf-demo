@@ -13,6 +13,7 @@ TIMEOUT = 90
 async def telemetry():
     seen = set()
     traffic = False
+    closed = []
 
     async def watch_events(ws):
         nonlocal seen
@@ -22,6 +23,7 @@ async def telemetry():
             data = json.loads(message.data)
             if data.get("type") == "ebpf":
                 seen.add(data["category"])
+        closed.append(f"events({ws.close_code})")
 
     async def watch_traffic(ws):
         nonlocal traffic
@@ -31,27 +33,33 @@ async def telemetry():
             data = json.loads(message.data)
             if data.get("type") in ("connect", "packet"):
                 traffic = True
+        closed.append(f"traffic({ws.close_code})")
 
     async with aiohttp.ClientSession() as session:
         events = await session.ws_connect(URL + "/events")
         packets = await session.ws_connect(URL + "/traffic")
         tasks = [asyncio.create_task(watch_events(events)),
                  asyncio.create_task(watch_traffic(packets))]
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + TIMEOUT
-        while loop.time() < deadline:
-            if NEEDED <= seen and traffic:
-                for task in tasks:
-                    task.cancel()
-                await events.close()
-                await packets.close()
-                return True
-            await asyncio.sleep(0.5)
-        for task in tasks:
-            task.cancel()
-        print(f"missing telemetry: events={sorted(seen)} traffic={traffic}",
-              file=sys.stderr)
-        return False
+        try:
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + TIMEOUT
+            while loop.time() < deadline:
+                if NEEDED <= seen and traffic:
+                    return True
+                if closed:
+                    print(f"ws closed early: {closed} events={sorted(seen)} "
+                          f"traffic={traffic}", file=sys.stderr)
+                    return False
+                await asyncio.sleep(0.5)
+            print(f"missing telemetry: events={sorted(seen)} traffic={traffic}",
+                  file=sys.stderr)
+            return False
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            await events.close()
+            await packets.close()
 
 
 async def create():

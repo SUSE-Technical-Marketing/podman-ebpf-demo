@@ -26,7 +26,10 @@ done
 curl -fsS -o /dev/null http://127.0.0.1:8080/ || die "visualizer did not answer"
 
 echo "==> waiting for live tcp + openat + execve telemetry"
-run_py telemetry || die "no live telemetry"
+if ! run_py telemetry; then
+  podman logs --tail 40 ebpf-demo-visualizer >&2 || true
+  die "no live telemetry"
+fi
 
 echo "==> spawning a container"
 run_py create || die "POST /container failed"
@@ -34,19 +37,19 @@ run_py create || die "POST /container failed"
 echo "==> deleting postgres-db"
 PGID="$(podman ps -aq --no-trunc --filter name=^postgres-db$)"
 [ -n "$PGID" ] || die "postgres-db is not running"
-VOLUMES_BEFORE="$(podman volume ls -q | wc -l)"
+PG_VOLUMES="$(podman inspect --format '{{range .Mounts}}{{if eq .Type "volume"}}{{.Name}} {{end}}{{end}}' "$PGID")"
 START="$(date +%s)"
 CODE="$(curl -s -o /dev/null -w '%{http_code}' -X DELETE \
   "http://127.0.0.1:8080/container/$PGID")"
 ELAPSED=$(( $(date +%s) - START ))
 [ "$CODE" = "204" ] || die "delete returned $CODE"
 [ "$ELAPSED" -le 5 ] || die "deletion took $ELAPSED s"
-[ "$(podman volume ls -q | wc -l)" -le "$VOLUMES_BEFORE" ] \
-  || die "delete leaked volumes"
+for vol in $PG_VOLUMES; do
+  podman volume exists "$vol" && die "delete leaked volume $vol"
+done
 
 echo "==> resetting the demo"
 curl -fsS -X POST http://127.0.0.1:8080/reset -o /dev/null
-sleep 5
 COUNT="$(podman ps -aq --filter label=com.suse.ebpf-demo=true | wc -l)"
 [ "$COUNT" -eq 6 ] || die "reset left $COUNT demo containers"
 
