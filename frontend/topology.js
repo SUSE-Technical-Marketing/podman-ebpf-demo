@@ -30,6 +30,7 @@ const PEERS = {
 };
 const ARC_OFFSETS = [26, -26, 56, -56, 96, -96, 144, -144];
 const MAX_DOTS = 160;
+const MAX_COMETS = 24;
 
 const svg = (tag, attrs = {}) => {
   const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -59,6 +60,7 @@ export class Topology {
     this.entries = new Map();
     this.links = new Map();
     this.dots = [];
+    this.comets = 0;
     this.cometLast = new Map();
     this.internetId = null;
     this.selected = null;
@@ -546,8 +548,9 @@ export class Topology {
     if (!badge || document.hidden) return;
     const key = category + "|" + nodeId;
     const now = performance.now();
-    if (now - (this.cometLast.get(key) || 0) < 350) return;
+    if (now - (this.cometLast.get(key) || 0) < 800) return;
     this.cometLast.set(key, now);
+    if (this.comets >= MAX_COMETS) return;
 
     const box = this.nodeBox(nodeId);
     if (!box) return;
@@ -584,13 +587,17 @@ export class Topology {
     defs.append(gradient);
     const tail = svg("polygon", { fill: "url(#" + gradientId + ")" });
     const head = svg("circle", {
-      r: 5, fill: color, stroke: "#ffffff", "stroke-width": 1.5,
+      r: 6, fill: color, stroke: "#ffffff", "stroke-width": 1.5,
     });
     const group = svg("g", { class: "ebpf-layer-dot" });
     group.append(tail, head);
     this.ebpfSvg.append(defs, group);
 
-    const duration = 640;
+    // The tail is sized from the path, so a short hop keeps a readable wake
+    // instead of a stub, and a long one does not paint half the stage.
+    const duration = 1600;
+    const tailLength = Math.min(150, Math.max(48, length * 0.55));
+    this.comets += 1;
     const started = performance.now();
     const animate = (now) => {
       const t = Math.min(1, (now - started) / duration);
@@ -603,13 +610,15 @@ export class Topology {
       const norm = Math.hypot(dirX, dirY) || 1;
       dirX /= norm;
       dirY /= norm;
-      const tip = { x: point.x - dirX * 34, y: point.y - dirY * 34 };
-      const side = { x: -dirY * 5, y: dirX * 5 };
+      const span = Math.min(tailLength, length * t);
+      const neck = span * 0.62;
+      const tip = { x: point.x - dirX * span, y: point.y - dirY * span };
+      const side = { x: -dirY * 7, y: dirX * 7 };
       tail.setAttribute("points",
         point.x + "," + point.y + " " +
-        (point.x - dirX * 22 + side.x) + "," + (point.y - dirY * 22 + side.y) +
+        (point.x - dirX * neck + side.x) + "," + (point.y - dirY * neck + side.y) +
         " " + tip.x + "," + tip.y + " " +
-        (point.x - dirX * 22 - side.x) + "," + (point.y - dirY * 22 - side.y));
+        (point.x - dirX * neck - side.x) + "," + (point.y - dirY * neck - side.y));
       gradient.setAttribute("x1", point.x);
       gradient.setAttribute("y1", point.y);
       gradient.setAttribute("x2", tip.x);
@@ -619,6 +628,7 @@ export class Topology {
       } else {
         group.remove();
         defs.remove();
+        this.comets -= 1;
         const entry = this.entries.get(nodeId);
         if (entry) {
           entry.el.classList.add("arrival");

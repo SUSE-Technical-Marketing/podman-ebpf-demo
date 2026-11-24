@@ -28,12 +28,13 @@ class Edge:
 
 
 class State:
-    def __init__(self, i18n, cap, edge_ttl, throttle, host_root="/",
-                 history=50):
+    def __init__(self, i18n, cap, edge_ttl, throttle, feed_gap=0.0,
+                 host_root="/", history=50):
         self.i18n = i18n
         self.cap = cap
         self.edge_ttl = edge_ttl
         self.throttle = throttle
+        self.feed_gap = feed_gap
         self.host_root = host_root
         self.containers: dict[str, Container] = {}
         self.ip_index: dict[str, str] = {}
@@ -42,6 +43,7 @@ class State:
         self.history = deque(maxlen=history)
         self.subnet = None
         self._throttled: dict[tuple[str, str], float] = {}
+        self._last_feed = 0.0
 
     # --- inventory ---------------------------------------------------------
 
@@ -219,12 +221,15 @@ class State:
         container = self.containers.get(container_id)
         if container is None and name is None:
             return None
+        if self.feed_gap and ts - self._last_feed < self.feed_gap:
+            return None
         if self.throttle:
             key = (category, container_id)
             last = self._throttled.get(key, 0.0)
             if ts - last < self.throttle:
                 return None
             self._throttled[key] = ts
+        self._last_feed = ts
         payload = {
             "type": "ebpf",
             "category": category,

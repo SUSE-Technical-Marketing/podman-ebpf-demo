@@ -46,7 +46,7 @@ Spawns 4 `ig run` subprocesses with a raised `asyncio` line buffer (above the 64
   1. Known demo container IP -> container ID (`role == "internet"` maps to `"internet"`).
   2. Loopback, self-edge, or unknown IP inside `ebpf-demo` subnet -> drop.
   3. Any other IP -> `"internet"`.
-- **Throttling**: Feed entries are rate-limited to one per `(category, container_id)` per `250 ms`, dropping the excess. The interval is a constructor argument so tests that replay recorded fixtures observe every event.
+- **Throttling**: Feed entries are rate-limited per `(category, container_id)` and additionally by a global minimum gap between any two entries, so the stream stays readable no matter how many containers and categories are active. Both intervals are constructor arguments; tests that replay recorded fixtures disable them to observe every event.
 - **Active edges**: Keyed by `(src_id, dst_id, dst_port)`.
   - Each `top_tcp` row is resolved to one directed `client -> server` edge by treating the endpoint with the port below `32768` as the server; both mirrored rows of a connection collapse onto the same edge key. Per tick an edge reports the largest `sent_raw + received_raw` of the batch. `"internet"` flows use the same rule, so a low `src.port` is inbound.
   - Emits `connect` on `WS /traffic` when an edge appears, `packet` on active ticks, and `disconnect` after a short idle TTL or immediately when either container is deleted.

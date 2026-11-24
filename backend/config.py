@@ -65,8 +65,11 @@ class Settings:
         default_factory=lambda: os.environ.get("HOST_ROOT", "/").rstrip("/") or "/")
     frontend_dir: Path = field(
         default_factory=lambda: Path(__file__).resolve().parent.parent / "frontend")
-    # Feed throttle; tests disable it to observe every replayed event.
-    throttle: float = 0.25
+    # Minimum gap between two feed entries of the same (category, container).
+    throttle: float = 0.8
+    # ...and between any two entries, so the stream stays readable however
+    # many containers and categories are active. Tests disable both.
+    feed_gap: float = 0.3
     # An edge disappears after this long without a top_tcp tick.
     edge_ttl: float = 2.5
     # Tests drive the parsers directly instead of spawning ig.

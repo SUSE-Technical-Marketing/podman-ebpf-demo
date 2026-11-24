@@ -19,6 +19,24 @@ def test_memory_cap_derivation():
     assert compute_cap(65536, ipaddress.ip_network("10.89.0.0/30")) == 0
 
 
+def test_feed_throttle():
+    from backend.i18n import I18n
+    from backend.state import Container, State
+
+    state = State(I18n("none"), cap=0, edge_ttl=1.0, throttle=0.8,
+                  feed_gap=0.3)
+    container = Container(id="a" * 64, name="worker", image="img",
+                          role="worker", ip="10.89.0.2")
+    state.sync([container])
+
+    assert state.feed("openat", container.id, 100.0, meta="a")
+    # Same key inside its own interval.
+    assert state.feed("openat", container.id, 100.7, meta="b") is None
+    # Different key, but inside the global gap since the last accepted entry.
+    assert state.feed("exec", container.id, 100.2, meta="c") is None
+    assert state.feed("exec", container.id, 100.4, meta="d")
+
+
 def test_index_page(tmp_path):
     asyncio.run(_index_page(tmp_path))
 

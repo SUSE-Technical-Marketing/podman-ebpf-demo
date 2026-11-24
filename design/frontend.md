@@ -47,10 +47,10 @@
 
 - When `WS /events` delivers an eBPF event with `category` (`openat`, `exec`, `create`, `tcp`, `close`, `delete`) and `container_id`:
   1. Pulses the matching source badge in the bottom eBPF Sources bar.
-  2. Launches a colored dot along a direct path (straight or slight curve, never overshooting above the card) from the source badge to the target container card.
-  3. Draws a tapered comet tail (an SVG teardrop/wedge polygon with a `<linearGradient>` fading from category color at the head to transparent at the tip).
+  2. Launches a colored dot along a direct path (straight or slight curve, never overshooting above the card) from the source badge to the target container card, slowly enough to be followed by eye.
+  3. Draws a tapered comet tail sized from the path length (an SVG teardrop/wedge polygon with a `<linearGradient>` fading from category color at the head to transparent at the tip), so short hops still get a visible wake and long ones do not paint across the stage.
   4. Briefly highlights the target card's border on arrival and removes the SVG nodes on completion.
-- Rate-capped per `(category, container_id)` and skipped while `document.hidden`.
+- Rate-capped per `(category, container_id)`, capped globally on concurrent comets, and skipped while `document.hidden`. Comet density is bounded by the throttled feed (see `backend.md`), not by the raw kernel event rate.
 
 ## Feed & Reconnect (`feed.js`, `api.js`)
 

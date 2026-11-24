@@ -58,6 +58,7 @@ class Backend:
         self.state = State(self.i18n, cap=0,
                            edge_ttl=settings.edge_ttl,
                            throttle=settings.throttle,
+                           feed_gap=settings.feed_gap,
                            host_root=settings.host_root)
         self.podman = Podman(settings)
         self.hub = Hub()

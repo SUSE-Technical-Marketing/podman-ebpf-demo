@@ -164,6 +164,7 @@ async def demo(tmp_path, lang="ja", meminfo=None, throttle=0.0, edge_ttl=0.05):
         host_root=str(tmp_path / "host"),
         frontend_dir=REPO / "frontend",
         throttle=throttle,
+        feed_gap=0.0,
         edge_ttl=edge_ttl,
         ig_enabled=False,
     )
