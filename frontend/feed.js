@@ -4,23 +4,24 @@ const MAX_ITEMS = 120;
 const MAX_PENDING = 100;
 
 export class Feed {
-  constructor(list, button) {
+  constructor(list) {
     this.list = list;
-    this.button = button;
     this.empty = list.querySelector(".feed-empty");
     this.paused = false;
     this.pending = [];
     this.count = 0;
-    button.addEventListener("click", () => this.toggle());
   }
 
-  toggle() {
-    this.paused = !this.paused;
-    this.button.classList.toggle("is-paused", this.paused);
-    if (!this.paused) {
-      const pending = this.pending.splice(0);
-      for (const entry of pending) this.render(entry);
-    }
+  setPaused(paused) {
+    this.paused = paused;
+  }
+
+  clearPending() {
+    this.pending.length = 0;
+  }
+
+  takePending() {
+    return this.pending.splice(0);
   }
 
   add(entry) {

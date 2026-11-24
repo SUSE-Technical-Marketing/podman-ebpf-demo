@@ -11,48 +11,48 @@
 
 | Token | Hex | Usage |
 | :--- | :--- | :--- |
-| Pine | `#0c322c` | Header, `Internet` card, arrowheads |
-| Jungle | `#30ba78` | Active status dots, internal TCP arrows, `openat` / `create` accents, primary button |
+| Pine | `#0c322c` | Header, `Internet` card, packet outlines |
+| Jungle | `#30ba78` | Active status dots, all TCP arrows and packet dots, `openat` / `create` accents, primary button |
 | Mint | `#90ebcd` | Header secondary text & subtle accents |
 | Fog / White | `#efefef` / `#ffffff` | Stage background & container cards |
-| Waterhole | `#2453ff` | External/Internet TCP flows & `tcp` eBPF dots |
+| Waterhole | `#2453ff` | `tcp` eBPF dots & badges |
 | Midnight | `#192072` | `exec()` eBPF dots & badges |
 | Persimmon | `#fe7c3f` | `delete` / `close()` eBPF dots, destructive actions, reconnect warning |
 
 ## Layout
 
-- **Top Header (Pine)**: bilingual title/subtitle on the left; live probe/WebSocket status dot, active container count, and the SUSE logo on the right.
+- **Top Header (Pine)**: SUSE logo and bilingual title/subtitle on the left; live probe/WebSocket status dot and active container count on the right.
 - **Left Workspace**:
   - **Topology Stage**: Draggable container cards layered with SVG groups for TCP arrows (`edges`), TCP packet dots (`packets`), and eBPF event comets (`ebpf-dots`).
   - **Bottom eBPF Sources Bar** (inside stage bottom): 6 live source badges—`openat()`, `exec()`, `create`, `tcp`, `close()`, `delete`—acting as visual launch origins for incoming eBPF events.
-  - **Lifecycle Controls Bar**: Server-rendered template `<select>`, **Create Container**, **Destroy Container** (enabled for any selected non-Internet container), and **Reset Demo**.
-- **Right Sidebar**: Bounded rolling eBPF event feed with Pause/Resume toggle.
+  - **Lifecycle Controls Bar**: Server-rendered template `<select>` (starting with `random`), **Create Container**, **Destroy Container** (enabled for any selected non-Internet container), and **Reset Demo**.
+- **Right Sidebar**: Bounded rolling eBPF event feed with a Pause/Resume toggle that pauses the entire UI.
 
 ## Container Cards & Positioning (`topology.js`)
 
 - **In-place patching**: Cards are created, updated, and removed by `data-container-id`, preserving active drags and enter/exit transitions.
 - **Card content**: Status dot, container name, IP address, image name, and server-translated role label (`role_label`: primary + optional secondary span).
 - **Grid placement**:
-  - Core containers fill a column-major grid, two rows preferred and one row added per column drop when the stage narrows: `Internet`/`egress-client`, `traffic-gen`/`api-gateway`, `valkey-queue`/`postgres-db`, `image-worker-1`. Rows anchor to the top (a wrapping notice must not shuffle every card) and stay clear of the bottom eBPF Sources bar. The column pitch is card width plus a gap clamped between a minimum and a maximum, so cards never touch but also never drift across the whole stage, and the row pitch carries slack for wrapped role labels and the late-loading CJK font.
+  - Core containers fill a column-major grid, two rows preferred (3×2) and one row added per column drop when the stage narrows: `traffic-gen`/`wan-sink`, `api-gateway`/`postgres-db`, `valkey-queue`/`image-worker-1`. Rows anchor to the top (a wrapping notice must not shuffle every card) and stay clear of the bottom eBPF Sources bar. Both column and row pitches use gaps clamped between a minimum and a maximum, so cards have generous horizontal and vertical breathing room without drifting across the stage, with vertical base height accounting for wrapped bilingual role labels and the late-loading CJK font.
   - Deleting a container leaves remaining cards in place and frees its slot.
-  - New containers are placed in the best non-overlapping open slot near their peers at the same pitch using measured post-render card bounds. Peers by role: `worker` -> `valkey-queue`/`postgres-db`, `queue` -> `valkey-queue`, `database` -> `postgres-db`, `load-gen` -> `api-gateway`, `egress-client` -> the `Internet` card.
+  - New containers are placed in the best non-overlapping open slot near their peers at the same pitch using measured post-render card bounds. Peers by role: `worker` -> `valkey-queue`/`postgres-db`, `queue` -> `valkey-queue`, `database` -> `postgres-db`, `load-gen` -> `api-gateway`.
   - Users can drag any card freely (clamped above the eBPF Sources bar); dragged positions stay pinned, and a resize re-grids only the cards nobody has dragged.
 
 ## TCP Arrows & Packet Animation (`topology.js`)
 
-- **Non-intersecting arrows**: Directed quadratic Bézier paths anchored at card edges with arrowheads. Opposite-direction edges use opposite arc sides. Candidate normal offsets are tested against padded bounding boxes of other cards, choosing the first clear arc (or the one crossing fewest boxes when crowded).
-- **Event-driven packet dots**: Each `WS /traffic` `packet` message spawns SVG `<circle>` dots (scaled logarithmically by bytes, staggered across the interval) animated via `requestAnimationFrame` using parametric `t ∈ [0, 1]` along the live path so card drags keep dots attached. Concurrent dots are capped globally and skipped while `document.hidden`.
+- **Non-intersecting arrows**: Directed quadratic Bézier paths anchored at card edges with arrowheads, all drawn in Jungle green (including links to/from `Internet`). Opposite-direction edges use opposite arc sides. Candidate normal offsets are tested against padded bounding boxes of other cards, choosing the first clear arc (or the one crossing fewest boxes when crowded).
+- **Event-driven packet dots**: Each `WS /traffic` `packet` message spawns Jungle green SVG `<circle>` dots (scaled logarithmically by bytes, staggered across the interval) animated in `Topology`'s shared `requestAnimationFrame` loop using parametric `t ∈ [0, 1]` along the live path so card drags keep dots attached. Concurrent dots are capped globally and skipped while `document.hidden`.
 
-## eBPF Event Comet Dots (`topology.js`)
+## eBPF Event Comets & Lifecycle Animations (`topology.js`)
 
-- When `WS /events` delivers an eBPF event with `category` (`openat`, `exec`, `create`, `tcp`, `close`, `delete`) and `container_id`:
-  1. Pulses the matching source badge in the bottom eBPF Sources bar.
-  2. Launches a colored dot along a direct path (straight or slight curve, never overshooting above the card) from the source badge to the target container card, slowly enough to be followed by eye.
-  3. Draws a tapered comet tail sized from the path length (an SVG teardrop/wedge polygon with a `<linearGradient>` fading from category color at the head to transparent at the tip), so short hops still get a visible wake and long ones do not paint across the stage.
-  4. Briefly highlights the target card's border on arrival and removes the SVG nodes on completion.
-- Rate-capped per `(category, container_id)`, capped globally on concurrent comets, and skipped while `document.hidden`. Comet density is bounded by the throttled feed (see `backend.md`), not by the raw kernel event rate.
+- Comets run in `Topology`'s shared `requestAnimationFrame` loop and recompute their source badge origin and target card coordinates on every frame, so dragging a container or resizing the stage never causes an in-flight comet to miss (falling back to the last known target if a card disappears).
+- Each comet draws a curve-following tapered tail sampled along its quadratic Bézier path using the analytic tangent: widest tucked behind the circular head and narrowing smoothly to a point at the trailing tip, shaded with a `userSpaceOnUse` `<linearGradient>` fading to transparent.
+- **Telemetry comets (`openat`, `exec`, `tcp`, `close`)**: Pulse the matching source badge, fly to the target card's border, briefly highlight the card's border on arrival, and clean up on completion. Rate-capped per `(category, container_id)`, capped globally on concurrent comets, and skipped while `document.hidden`. Comet density is bounded by the throttled feed (see `backend.md`), not by the raw kernel event rate.
+- **Create animation (`container_create`)**: Mounts the new card hidden at `scale(0)` (suppressing TCP arrows to/from it until visible), pulses the `create` badge, and flies a `create` comet to the card's target center. On arrival, the card pops up from nothing (`scale(0) -> scale(1)`), flashes its border, and renders its links. Snapshot reconciliation and hidden tabs skip the animation so cards appear immediately.
+- **Destroy animation (`container_delete`)**: Immediately frees the container's inventory slot, clears its links and selection, disables pointer events on the card, pulses the `delete` badge, and flies a `delete` comet to the card's center. On arrival, the card shrinks into nothing (`scale(1) -> scale(0)`) and is removed from the DOM. Snapshot reconciliation, resets, and hidden tabs remove immediately.
 
-## Feed & Reconnect (`feed.js`, `api.js`)
+## Whole-UI Pause, Feed & Reconnect (`app.js`, `feed.js`, `api.js`)
 
-- The feed prepends color-coded entries (server-translated probe label with a matching secondary span, timestamp, `src -> dst` when set, metadata text), caps DOM length, and supports Pause/Resume.
+- The feed prepends color-coded entries (server-translated probe label with a matching secondary span, timestamp, `src -> dst` when set, metadata text) and caps DOM length.
+- **Whole-UI Pause/Resume**: Clicking the top-right Pause button freezes the entire UI—`app.js` coordinates `Feed` and `Topology` and toggles `.is-paused` on the button and `<body>` (pausing CSS pulse animations). In-flight packet dots and comets freeze in place and shift their animation clocks on resume so they continue smoothly. While paused, transient `packet` messages are dropped and new telemetry comets are suppressed, `ebpf` entries buffer in `Feed`, and structural `/events` and `/traffic` updates (`snapshot`, `container_create`, `container_delete`, `connect`, `disconnect`) buffer (with any new `snapshot` superseding earlier buffered entries on that socket) and replay on resume. Dragging a card while paused still updates its links and frozen dots/comets.
 - `api.js` reconnects both WebSockets with backoff, reflects connection state in the header badge, and rehydrates from each socket's initial `snapshot`.

@@ -14,6 +14,9 @@ const templateSelect = document.getElementById("template");
 const pauseBtn = document.getElementById("btn-pause");
 
 const socketState = { events: false, traffic: false };
+let paused = false;
+let pendingEvents = [];
+let pendingTraffic = [];
 
 function setSocketState(name, up) {
   socketState[name] = up;
@@ -39,49 +42,104 @@ const topology = new Topology({
   },
 });
 
-const feed = new Feed(document.getElementById("feed"), pauseBtn);
+const feed = new Feed(document.getElementById("feed"));
 
 function updateCount() {
   countEl.textContent = String(topology.count());
 }
 
+function handleEventMessage(message) {
+  if (message.type === "snapshot") {
+    topology.reconcile(message.containers || []);
+    feed.replace(message.events || []);
+    updateCount();
+    return;
+  }
+  if (message.type === "container_create") {
+    topology.upsert(message.container, { animate: true });
+    updateCount();
+    return;
+  }
+  if (message.type === "container_delete") {
+    topology.remove(message.container.id, { animate: true });
+    updateCount();
+    return;
+  }
+  if (message.type === "ebpf") {
+    feed.add(message);
+    // create/delete comets are driven by container_create / container_delete
+    if (message.category !== "create" && message.category !== "delete") {
+      topology.pulse(message.category, message.container_id);
+    }
+  }
+}
+
+function handleTrafficMessage(message) {
+  if (message.type === "snapshot") {
+    topology.resetLinks();
+    for (const link of message.links || []) topology.onConnect(link);
+    return;
+  }
+  if (message.type === "connect") topology.onConnect(message);
+  else if (message.type === "packet") topology.onPacket(message);
+  else if (message.type === "disconnect") topology.onDisconnect(message);
+}
+
+function setPaused(next) {
+  if (paused === next) return;
+  paused = next;
+  pauseBtn.classList.toggle("is-paused", paused);
+  document.body.classList.toggle("is-paused", paused);
+  if (paused) {
+    feed.setPaused(true);
+    topology.setPaused(true);
+    return;
+  }
+  topology.setPaused(false);
+  const events = pendingEvents.splice(0);
+  const traffic = pendingTraffic.splice(0);
+  const bufferedFeed = feed.takePending();
+  feed.setPaused(false);
+  for (const message of events) handleEventMessage(message);
+  for (const message of traffic) handleTrafficMessage(message);
+  for (const entry of bufferedFeed) feed.add(entry);
+}
+
+pauseBtn.addEventListener("click", () => setPaused(!paused));
+
 connectSocket("/events", {
   onStatus: (up) => setSocketState("events", up),
   onMessage: (message) => {
-    if (message.type === "snapshot") {
-      topology.reconcile(message.containers || []);
-      feed.replace(message.events || []);
-      updateCount();
-      return;
-    }
-    if (message.type === "container_create") {
-      topology.upsert(message.container);
-      updateCount();
-      return;
-    }
-    if (message.type === "container_delete") {
-      topology.remove(message.container.id);
-      updateCount();
+    if (!paused) {
+      handleEventMessage(message);
       return;
     }
     if (message.type === "ebpf") {
       feed.add(message);
-      topology.pulse(message.category, message.container_id);
+      return;
     }
+    if (message.type === "snapshot") {
+      pendingEvents = [message];
+      feed.clearPending();
+      return;
+    }
+    pendingEvents.push(message);
   },
 });
 
 connectSocket("/traffic", {
   onStatus: (up) => setSocketState("traffic", up),
   onMessage: (message) => {
-    if (message.type === "snapshot") {
-      topology.resetLinks();
-      for (const link of message.links || []) topology.onConnect(link);
+    if (!paused) {
+      handleTrafficMessage(message);
       return;
     }
-    if (message.type === "connect") topology.onConnect(message);
-    else if (message.type === "packet") topology.onPacket(message);
-    else if (message.type === "disconnect") topology.onDisconnect(message);
+    if (message.type === "packet") return;
+    if (message.type === "snapshot") {
+      pendingTraffic = [message];
+      return;
+    }
+    pendingTraffic.push(message);
   },
 });
 

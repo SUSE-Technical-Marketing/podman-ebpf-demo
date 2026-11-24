@@ -2,10 +2,13 @@
 
 const CARD_W = 180;
 const CARD_H = 96;
-const GAP = 24; // minimum space between two cards
+const GAP = 24; // minimum horizontal space between cards
 const GAP_MAX = 96; // never spread the grid across the whole stage
-const ROW_PITCH = 130; // card height plus slack for wrapped role labels
+const ROW_BASE = 112; // card height plus slack for wrapped bilingual role labels
+const ROW_GAP_MIN = 56;
+const ROW_GAP_MAX = 104;
 const PAD = 12;
+const TOP_PAD = 24;
 const BOTTOM_INSET = 72; // keep cards clear of the sources bar
 const COLORS = {
   openat: "#30ba78",
@@ -14,26 +17,24 @@ const COLORS = {
   tcp: "#2453ff",
   close: "#fe7c3f",
   delete: "#c2491a",
-  internal: "#30ba78",
-  external: "#2453ff",
+  link: "#30ba78",
 };
-// Core cards fill the grid column-major, two rows preferred.
+// Core cards fill the grid column-major, two rows preferred (3x2).
 const CORE_ORDER = [
-  "wan-sink", "egress-client",
-  "traffic-gen", "api-gateway",
-  "valkey-queue", "postgres-db",
-  "image-worker-1",
+  "traffic-gen", "wan-sink",
+  "api-gateway", "postgres-db",
+  "valkey-queue", "image-worker-1",
 ];
 const PEERS = {
   worker: ["valkey-queue", "postgres-db"],
   "load-gen": ["api-gateway"],
-  "egress-client": ["wan-sink"],
   queue: ["valkey-queue"],
   database: ["postgres-db"],
 };
 const ARC_OFFSETS = [26, -26, 56, -56, 96, -96, 144, -144];
 const MAX_DOTS = 160;
 const MAX_COMETS = 24;
+const TAIL_SAMPLES = 8;
 
 const svg = (tag, attrs = {}) => {
   const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -47,6 +48,14 @@ const quadPoint = (p0, pc, p1, t) => {
     x: u * u * p0.x + 2 * u * t * pc.x + t * t * p1.x,
     y: u * u * p0.y + 2 * u * t * pc.y + t * t * p1.y,
   };
+};
+
+const quadTangent = (p0, pc, p1, t) => {
+  const u = 1 - t;
+  const dx = 2 * u * (pc.x - p0.x) + 2 * t * (p1.x - pc.x);
+  const dy = 2 * u * (pc.y - p0.y) + 2 * t * (p1.y - pc.y);
+  const norm = Math.hypot(dx, dy) || 1;
+  return { x: dx / norm, y: dy / norm };
 };
 
 const linkKey = (m) => m.src + "|" + m.dst + "|" + m.port;
@@ -63,10 +72,12 @@ export class Topology {
     this.entries = new Map();
     this.links = new Map();
     this.dots = [];
-    this.comets = 0;
+    this.comets = [];
     this.cometLast = new Map();
     this.internetId = null;
     this.selected = null;
+    this.paused = false;
+    this.pausedAt = 0;
     this.rafActive = false;
     this.gradientId = 0;
     this.step = this.step.bind(this);
@@ -76,18 +87,28 @@ export class Topology {
 
   defineMarkers() {
     const defs = svg("defs");
-    for (const [name, color] of [["internal", COLORS.internal],
-                                 ["external", COLORS.external]]) {
-      const marker = svg("marker", {
-        id: "arrow-" + name, markerWidth: 9, markerHeight: 7,
-        refX: 7, refY: 3.5, orient: "auto", markerUnits: "strokeWidth",
-      });
-      marker.append(svg("polygon", {
-        points: "0 0, 9 3.5, 0 7", fill: color,
-      }));
-      defs.append(marker);
-    }
+    const marker = svg("marker", {
+      id: "arrow", markerWidth: 9, markerHeight: 7,
+      refX: 7, refY: 3.5, orient: "auto", markerUnits: "strokeWidth",
+    });
+    marker.append(svg("polygon", {
+      points: "0 0, 9 3.5, 0 7", fill: COLORS.link,
+    }));
+    defs.append(marker);
     this.linksSvg.append(defs);
+  }
+
+  setPaused(paused) {
+    if (this.paused === paused) return;
+    this.paused = paused;
+    if (paused) {
+      this.pausedAt = performance.now();
+    } else {
+      const delta = performance.now() - this.pausedAt;
+      for (const dot of this.dots) dot.start += delta;
+      for (const comet of this.comets) comet.started += delta;
+      if (this.dots.length || this.comets.length) this.ensureLoop();
+    }
   }
 
   bounds() {
@@ -114,23 +135,46 @@ export class Topology {
 
   // --- cards --------------------------------------------------------------
 
-  upsert(container) {
+  upsert(container, { animate = false } = {}) {
     let entry = this.entries.get(container.id);
     if (entry) {
       this.paintCard(entry, container);
       return;
     }
     const el = this.buildCard(container);
-    entry = { el, data: container, pos: null, dragging: false, drag: null,
-              pinned: false };
+    const shouldAnimate = animate && !document.hidden;
+    if (shouldAnimate) el.classList.add("entering");
+    entry = {
+      el, data: container, pos: null, dragging: false, drag: null,
+      pinned: false, entering: shouldAnimate,
+    };
     this.entries.set(container.id, entry);
     this.cardsEl.append(el);
     this.bindDrag(entry);
     entry.pos = this.initialPos(container, this.cardSize(entry));
     this.place(entry);
-    el.classList.add("arrival");
-    setTimeout(() => el.classList.remove("arrival"), 1200);
     if (container.role === "internet") this.internetId = container.id;
+
+    if (shouldAnimate) {
+      const launched = this.launchComet({
+        category: "create",
+        nodeId: container.id,
+        toCenter: true,
+        duration: 950,
+        onArrive: () => {
+          if (this.entries.get(container.id) !== entry) return;
+          entry.entering = false;
+          el.classList.remove("entering");
+          el.classList.add("arrival");
+          setTimeout(() => el.classList.remove("arrival"), 500);
+          this.renderLinks();
+        },
+      });
+      if (!launched) {
+        entry.entering = false;
+        el.classList.remove("entering");
+      }
+    }
   }
 
   buildCard(container) {
@@ -178,12 +222,10 @@ export class Topology {
     el.classList.toggle("internet", container.role === "internet");
   }
 
-  remove(id) {
+  remove(id, { animate = false } = {}) {
     const entry = this.entries.get(id);
     if (!entry) return;
-    entry.el.classList.add("leaving");
-    const el = entry.el;
-    setTimeout(() => el.remove(), 220);
+    const isInternet = entry.data.role === "internet";
     this.entries.delete(id);
     if (this.selected === id) {
       this.selected = null;
@@ -191,9 +233,42 @@ export class Topology {
     }
     for (const key of [...this.links.keys()]) {
       const link = this.links.get(key);
-      if (link.src === id || link.dst === id) this.removeLink(key, true);
+      if (link.src === id || link.dst === id ||
+          (isInternet && (link.src === "internet" || link.dst === "internet"))) {
+        this.removeLink(key, true);
+      }
     }
     if (this.internetId === id) this.internetId = null;
+
+    // Cancel any in-flight create comet for this container.
+    this.comets = this.comets.filter((comet) => {
+      if (comet.category === "create" && comet.nodeId === id) {
+        comet.group.remove();
+        comet.defs.remove();
+        return false;
+      }
+      return true;
+    });
+
+    const el = entry.el;
+    if (entry.entering || !animate || document.hidden) {
+      el.remove();
+      return;
+    }
+
+    el.classList.add("removing");
+    const launched = this.launchComet({
+      category: "delete",
+      nodeId: id,
+      boxRef: entry,
+      toCenter: true,
+      duration: 950,
+      onArrive: () => {
+        el.classList.add("leaving");
+        setTimeout(() => el.remove(), 300);
+      },
+    });
+    if (!launched) el.remove();
   }
 
   count() {
@@ -203,9 +278,9 @@ export class Topology {
   reconcile(containers) {
     const ids = new Set(containers.map((container) => container.id));
     for (const id of [...this.entries.keys()]) {
-      if (!ids.has(id)) this.remove(id);
+      if (!ids.has(id)) this.remove(id, { animate: false });
     }
-    for (const container of containers) this.upsert(container);
+    for (const container of containers) this.upsert(container, { animate: false });
     this.renderLinks();
   }
 
@@ -215,17 +290,19 @@ export class Topology {
 
   reset() {
     this.resetLinks();
-    for (const id of [...this.entries.keys()]) this.remove(id);
+    for (const id of [...this.entries.keys()]) this.remove(id, { animate: false });
+    this.cardsEl.replaceChildren();
     for (const dot of this.dots) dot.el.remove();
     this.dots = [];
+    this.comets = [];
     this.ebpfSvg.replaceChildren();
     this.internetId = null;
   }
 
-  nodeBox(node) {
+  nodeBox(node, { includeEntering = false } = {}) {
     const id = node === "internet" ? this.internetId : node;
     const entry = id && this.entries.get(id);
-    if (!entry || !entry.pos) return null;
+    if (!entry || !entry.pos || (!includeEntering && entry.entering)) return null;
     const { w, h } = this.cardSize(entry);
     return { x: entry.pos.x, y: entry.pos.y, w, h };
   }
@@ -238,7 +315,17 @@ export class Topology {
     return Math.max(1, Math.min(fit, Math.ceil(count / 2)));
   }
 
-  gridPos(col, row, cols) {
+  rowPitch(rows) {
+    const { h } = this.bounds();
+    const usable = h - TOP_PAD - PAD;
+    const spare = Math.max(0, usable - ROW_BASE * rows);
+    const gapY = rows > 1
+      ? Math.min(ROW_GAP_MAX, Math.max(ROW_GAP_MIN, spare / (rows - 1)))
+      : 0;
+    return ROW_BASE + gapY;
+  }
+
+  gridPos(col, row, cols, rows) {
     const { w } = this.bounds();
     const usable = w - 2 * PAD;
     const spare = Math.max(0, usable - CARD_W * cols);
@@ -247,22 +334,25 @@ export class Topology {
       : 0;
     const width = CARD_W * cols + gapX * (cols - 1);
     const left = PAD + Math.max(0, (usable - width) / 2);
-    // Rows stay anchored to the top: a wrapping notice resizes the stage and
-    // would otherwise move every card.
-    return { x: left + col * (CARD_W + gapX), y: PAD + row * ROW_PITCH };
+    // Rows stay anchored to the top and gapY saturates at ROW_GAP_MAX on
+    // normal viewports so a wrapping notice does not shuffle every card.
+    return {
+      x: left + col * (CARD_W + gapX),
+      y: TOP_PAD + row * this.rowPitch(rows),
+    };
   }
 
   initialPos(container, size = { w: CARD_W, h: CARD_H }) {
+    const cols = this.columns(CORE_ORDER.length);
+    const rows = Math.ceil(CORE_ORDER.length / cols);
     const index = CORE_ORDER.indexOf(container.name);
     if (index >= 0) {
-      const cols = this.columns(CORE_ORDER.length);
-      const rows = Math.ceil(CORE_ORDER.length / cols);
       return this.clamp(
-        this.gridPos(Math.floor(index / rows), index % rows, cols), size);
+        this.gridPos(Math.floor(index / rows), index % rows, cols, rows), size);
     }
     const anchor = this.peerAnchor(container);
     const { w: width, h: height } = this.bounds();
-    const step = { x: size.w + GAP, y: ROW_PITCH };
+    const step = { x: size.w + GAP, y: this.rowPitch(rows) };
     const rings = [
       [1, 0], [-1, 0], [0, 1], [0, -1],
       [1, 1], [-1, 1], [1, -1], [-1, -1],
@@ -281,7 +371,7 @@ export class Topology {
     }
     return this.clamp({
       x: PAD + ((this.entries.size * (size.w + GAP)) % Math.max(size.w, width - size.w)),
-      y: PAD + ((this.entries.size * 22) % Math.max(size.h, height - size.h)),
+      y: TOP_PAD + ((this.entries.size * 22) % Math.max(size.h, height - size.h)),
     }, size);
   }
 
@@ -328,13 +418,14 @@ export class Topology {
       const index = CORE_ORDER.indexOf(entry.data.name);
       if (index >= 0 && !entry.pinned) {
         entry.pos = this.clamp(
-          this.gridPos(Math.floor(index / rows), index % rows, cols), size);
+          this.gridPos(Math.floor(index / rows), index % rows, cols, rows), size);
       } else {
         entry.pos = this.clamp(entry.pos, size);
       }
       this.place(entry);
     }
     this.renderLinks();
+    if (this.paused) this.repositionFrozen();
   }
 
   bindDrag(entry) {
@@ -360,6 +451,7 @@ export class Topology {
       }, this.cardSize(entry));
       this.place(entry);
       this.renderLinks();
+      if (this.paused) this.repositionFrozen();
     });
     const stop = (event) => {
       if (!entry.dragging) return;
@@ -391,7 +483,7 @@ export class Topology {
       const el = svg("path", { class: "link", opacity: 0 });
       this.linksSvg.append(el);
       this.links.set(key, { ...message, el });
-      requestAnimationFrame(() => el.setAttribute("opacity", 1));
+      requestAnimationFrame(() => this.renderLinks());
     }
     this.renderLinks();
   }
@@ -465,7 +557,7 @@ export class Topology {
     for (const t of [0.2, 0.35, 0.5, 0.65, 0.8]) {
       const point = quadPoint(pa, pc, pb, t);
       for (const [id, entry] of this.entries) {
-        if (skip.has(id) || !entry.pos) continue;
+        if (skip.has(id) || !entry.pos || entry.entering) continue;
         const box = entry.pos;
         const { w, h } = this.cardSize(entry);
         if (point.x > box.x - 6 && point.x < box.x + w + 6 &&
@@ -490,16 +582,14 @@ export class Topology {
         "d", "M " + path.pa.x + " " + path.pa.y +
         " Q " + path.pc.x + " " + path.pc.y +
         " " + path.pb.x + " " + path.pb.y);
-      const external = link.src === "internet" || link.dst === "internet";
-      link.el.setAttribute("stroke", external ? COLORS.external : COLORS.internal);
+      link.el.setAttribute("stroke", COLORS.link);
       link.el.setAttribute("stroke-width", 2);
       link.el.setAttribute("fill", "none");
-      link.el.setAttribute("marker-end",
-        "url(#arrow-" + (external ? "external" : "internal") + ")");
+      link.el.setAttribute("marker-end", "url(#arrow)");
     }
   }
 
-  // --- packets ------------------------------------------------------------
+  // --- packets & shared animation loop ------------------------------------
 
   onPacket(message) {
     const key = linkKey(message);
@@ -509,16 +599,14 @@ export class Topology {
       link = this.links.get(key);
       if (!link) return;
     }
-    if (document.hidden || this.dots.length > MAX_DOTS) return;
+    if (this.paused || document.hidden || this.dots.length > MAX_DOTS) return;
     const bytes = Math.max(1, message.bytes || 1);
     const count = Math.min(4, Math.max(1, Math.ceil(Math.log10(bytes + 10))));
     const radius = Math.min(7, 2.5 + Math.log10(bytes + 1) * 0.9);
-    const external = message.src === "internet" || message.dst === "internet";
-    const color = external ? COLORS.external : COLORS.internal;
     const start = performance.now();
     for (let index = 0; index < count; index += 1) {
       const dot = svg("circle", {
-        r: radius, fill: color, stroke: "#0c322c", "stroke-width": 1,
+        r: radius, fill: COLORS.link, stroke: "#0c322c", "stroke-width": 1,
         cx: -20, cy: -20,
       });
       this.packetsSvg.append(dot);
@@ -532,17 +620,38 @@ export class Topology {
   }
 
   ensureLoop() {
-    if (this.rafActive) return;
+    if (this.rafActive || this.paused) return;
     this.rafActive = true;
     requestAnimationFrame(this.step);
   }
 
+  repositionFrozen() {
+    const now = this.pausedAt;
+    for (const dot of this.dots) {
+      const t = (now - dot.start - dot.delay) / dot.duration;
+      if (t < 0 || t >= 1) continue;
+      const path = this.computePath(dot.link);
+      if (!path) continue;
+      const point = quadPoint(path.pa, path.pc, path.pb, t);
+      dot.el.setAttribute("cx", point.x);
+      dot.el.setAttribute("cy", point.y);
+    }
+    for (const comet of this.comets) {
+      const t = Math.min(1, Math.max(0, (now - comet.started) / comet.duration));
+      this.paintComet(comet, t);
+    }
+  }
+
   step(now) {
-    const alive = [];
+    if (this.paused) {
+      this.rafActive = false;
+      return;
+    }
+    const aliveDots = [];
     for (const dot of this.dots) {
       const t = (now - dot.start - dot.delay) / dot.duration;
       if (t < 0) {
-        alive.push(dot);
+        aliveDots.push(dot);
         continue;
       }
       if (t >= 1) {
@@ -551,16 +660,33 @@ export class Topology {
       }
       const path = this.computePath(dot.link);
       if (!path) {
-        alive.push(dot);
+        aliveDots.push(dot);
         continue;
       }
       const point = quadPoint(path.pa, path.pc, path.pb, t);
       dot.el.setAttribute("cx", point.x);
       dot.el.setAttribute("cy", point.y);
-      alive.push(dot);
+      aliveDots.push(dot);
     }
-    this.dots = alive;
-    if (alive.length) {
+    this.dots = aliveDots;
+
+    const aliveComets = [];
+    const arrived = [];
+    for (const comet of this.comets) {
+      const t = Math.min(1, Math.max(0, (now - comet.started) / comet.duration));
+      this.paintComet(comet, t);
+      if (t < 1) {
+        aliveComets.push(comet);
+      } else {
+        comet.group.remove();
+        comet.defs.remove();
+        arrived.push(comet);
+      }
+    }
+    this.comets = aliveComets;
+    for (const comet of arrived) comet.onArrive?.();
+
+    if (this.dots.length || this.comets.length) {
       requestAnimationFrame(this.step);
     } else {
       this.rafActive = false;
@@ -569,7 +695,7 @@ export class Topology {
 
   // --- eBPF comets --------------------------------------------------------
 
-  pulse(category, nodeId, containerName) {
+  pulseBadge(category) {
     const badge = this.sources.querySelector(
       '[data-category="' + category + '"]');
     if (badge) {
@@ -578,27 +704,109 @@ export class Topology {
       badge.classList.add("pulse");
       setTimeout(() => badge.classList.remove("pulse"), 520);
     }
-    if (!badge || document.hidden) return;
+    return badge;
+  }
+
+  pulse(category, nodeId) {
+    const badge = this.pulseBadge(category);
+    if (!badge || this.paused || document.hidden) return;
     const key = category + "|" + nodeId;
     const now = performance.now();
     if (now - (this.cometLast.get(key) || 0) < 800) return;
     this.cometLast.set(key, now);
-    if (this.comets >= MAX_COMETS) return;
+    if (this.comets.length >= MAX_COMETS) return;
+    if (!this.nodeBox(nodeId)) return;
 
-    const box = this.nodeBox(nodeId);
-    if (!box) return;
+    this.launchComet({
+      category,
+      nodeId,
+      badge,
+      toCenter: false,
+      duration: 1600,
+      onArrive: () => {
+        const entry = this.entries.get(nodeId);
+        if (entry) {
+          entry.el.classList.add("arrival");
+          setTimeout(() => entry.el.classList.remove("arrival"), 500);
+        }
+      },
+    });
+  }
+
+  badgeOrigin(badge) {
     const stageRect = this.stage.getBoundingClientRect();
     const badgeRect = badge.getBoundingClientRect();
-    const from = {
+    return {
       x: badgeRect.left + badgeRect.width / 2 - stageRect.left,
       y: badgeRect.top - stageRect.top,
     };
-    const to = this.borderPoint(box, from);
-    this.spawnComet(category, from, to, nodeId, containerName);
   }
 
-  spawnComet(category, from, to, nodeId, containerName) {
-    const color = COLORS[category] || COLORS.internal;
+  resolveCometEndpoints(comet) {
+    const from = comet.badge ? this.badgeOrigin(comet.badge) : comet.lastFrom;
+    const box = comet.boxRef
+      ? { x: comet.boxRef.pos.x, y: comet.boxRef.pos.y, ...this.cardSize(comet.boxRef) }
+      : this.nodeBox(comet.nodeId, { includeEntering: true });
+    const to = box
+      ? (comet.toCenter
+        ? { x: box.x + box.w / 2, y: box.y + box.h / 2 }
+        : this.borderPoint(box, from))
+      : comet.lastTo;
+    comet.lastFrom = from;
+    comet.lastTo = to;
+    return { from, to };
+  }
+
+  launchComet({ category, nodeId, badge, boxRef = null, toCenter = false,
+                duration = 1600, onArrive = null }) {
+    const sourceBadge = badge || this.pulseBadge(category);
+    if (!sourceBadge) return false;
+    const from = this.badgeOrigin(sourceBadge);
+    const box = boxRef
+      ? { x: boxRef.pos.x, y: boxRef.pos.y, ...this.cardSize(boxRef) }
+      : this.nodeBox(nodeId, { includeEntering: true });
+    if (!box) return false;
+    const to = toCenter
+      ? { x: box.x + box.w / 2, y: box.y + box.h / 2 }
+      : this.borderPoint(box, from);
+
+    const color = COLORS[category] || COLORS.link;
+    const gradientId = "comet-" + (this.gradientId += 1);
+    const gradient = svg("linearGradient", {
+      id: gradientId, gradientUnits: "userSpaceOnUse",
+    });
+    gradient.append(svg("stop", { offset: "0", "stop-color": color,
+                                  "stop-opacity": 0.78 }));
+    gradient.append(svg("stop", { offset: "0.45", "stop-color": color,
+                                  "stop-opacity": 0.32 }));
+    gradient.append(svg("stop", { offset: "1", "stop-color": color,
+                                  "stop-opacity": 0 }));
+    const defs = svg("defs");
+    defs.append(gradient);
+    const tail = svg("polygon", { fill: "url(#" + gradientId + ")" });
+    const head = svg("circle", {
+      r: 6, fill: color, stroke: "#ffffff", "stroke-width": 1.5,
+      cx: from.x, cy: from.y,
+    });
+    const group = svg("g", { class: "ebpf-layer-dot" });
+    group.append(tail, head);
+    this.ebpfSvg.append(defs, group);
+
+    const comet = {
+      category, nodeId, badge: sourceBadge, boxRef, toCenter,
+      group, defs, head, tail, gradient,
+      lastFrom: from, lastTo: to,
+      started: performance.now(),
+      duration,
+      onArrive,
+    };
+    this.comets.push(comet);
+    this.ensureLoop();
+    return true;
+  }
+
+  paintComet(comet, t) {
+    const { from, to } = this.resolveCometEndpoints(comet);
     const dx = to.x - from.x;
     const dy = to.y - from.y;
     const length = Math.hypot(dx, dy) || 1;
@@ -608,67 +816,44 @@ export class Topology {
       y: (from.y + to.y) / 2 + normal.y * 12,
     };
 
-    const gradientId = "comet-" + (this.gradientId += 1);
-    const gradient = svg("linearGradient", {
-      id: gradientId, gradientUnits: "userSpaceOnUse",
-    });
-    gradient.append(svg("stop", { offset: "0", "stop-color": color,
-                                  "stop-opacity": 0.95 }));
-    gradient.append(svg("stop", { offset: "1", "stop-color": color,
-                                  "stop-opacity": 0 }));
-    const defs = svg("defs");
-    defs.append(gradient);
-    const tail = svg("polygon", { fill: "url(#" + gradientId + ")" });
-    const head = svg("circle", {
-      r: 6, fill: color, stroke: "#ffffff", "stroke-width": 1.5,
-    });
-    const group = svg("g", { class: "ebpf-layer-dot" });
-    group.append(tail, head);
-    this.ebpfSvg.append(defs, group);
+    const headPos = quadPoint(from, control, to, t);
+    comet.head.setAttribute("cx", headPos.x);
+    comet.head.setAttribute("cy", headPos.y);
 
-    // The tail is sized from the path, so a short hop keeps a readable wake
-    // instead of a stub, and a long one does not paint half the stage.
-    const duration = 1600;
-    const tailLength = Math.min(150, Math.max(48, length * 0.55));
-    this.comets += 1;
-    const started = performance.now();
-    const animate = (now) => {
-      const t = Math.min(1, (now - started) / duration);
-      const point = quadPoint(from, control, to, t);
-      const back = quadPoint(from, control, to, Math.max(0, t - 0.12));
-      head.setAttribute("cx", point.x);
-      head.setAttribute("cy", point.y);
-      let dirX = point.x - back.x;
-      let dirY = point.y - back.y;
-      const norm = Math.hypot(dirX, dirY) || 1;
-      dirX /= norm;
-      dirY /= norm;
-      const span = Math.min(tailLength, length * t);
-      const neck = span * 0.62;
-      const tip = { x: point.x - dirX * span, y: point.y - dirY * span };
-      const side = { x: -dirY * 7, y: dirX * 7 };
-      tail.setAttribute("points",
-        point.x + "," + point.y + " " +
-        (point.x - dirX * neck + side.x) + "," + (point.y - dirY * neck + side.y) +
-        " " + tip.x + "," + tip.y + " " +
-        (point.x - dirX * neck - side.x) + "," + (point.y - dirY * neck - side.y));
-      gradient.setAttribute("x1", point.x);
-      gradient.setAttribute("y1", point.y);
-      gradient.setAttribute("x2", tip.x);
-      gradient.setAttribute("y2", tip.y);
-      if (t < 1) {
-        requestAnimationFrame(animate);
-      } else {
-        group.remove();
-        defs.remove();
-        this.comets -= 1;
-        const entry = this.entries.get(nodeId);
-        if (entry) {
-          entry.el.classList.add("arrival");
-          setTimeout(() => entry.el.classList.remove("arrival"), 500);
-        }
+    // Tapered wake sampled along the curve: widest tucked behind the head
+    // circle, narrowing smoothly to a point at the tip.
+    const tailLength = Math.min(130, Math.max(44, length * 0.42));
+    const tailSpan = Math.min(t, tailLength / length);
+    if (tailSpan <= 0.002) {
+      comet.tail.setAttribute("points", "");
+      return;
+    }
+
+    const left = [];
+    const right = [];
+    let tip = headPos;
+    for (let i = 0; i <= TAIL_SAMPLES; i += 1) {
+      const s = i / TAIL_SAMPLES;
+      const u = t - tailSpan * s;
+      const p = quadPoint(from, control, to, u);
+      if (i === TAIL_SAMPLES) {
+        tip = p;
+        break;
       }
-    };
-    requestAnimationFrame(animate);
+      const tan = quadTangent(from, control, to, u);
+      const nx = -tan.y;
+      const ny = tan.x;
+      const halfW = 5 * Math.pow(1 - s, 1.35);
+      left.push((p.x + nx * halfW) + "," + (p.y + ny * halfW));
+      right.push((p.x - nx * halfW) + "," + (p.y - ny * halfW));
+    }
+    right.reverse();
+    comet.tail.setAttribute(
+      "points",
+      left.join(" ") + " " + tip.x + "," + tip.y + " " + right.join(" "));
+    comet.gradient.setAttribute("x1", headPos.x);
+    comet.gradient.setAttribute("y1", headPos.y);
+    comet.gradient.setAttribute("x2", tip.x);
+    comet.gradient.setAttribute("y2", tip.y);
   }
 }
