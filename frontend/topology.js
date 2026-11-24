@@ -31,7 +31,10 @@ const PEERS = {
   queue: ["valkey-queue"],
   database: ["postgres-db"],
 };
-const ARC_OFFSETS = [26, -26, 56, -56, 96, -96, 144, -144];
+const ARC_OFFSETS = [26, 56, 96, 144, -26, -56, -96, -144];
+const ARC_SAMPLES = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+const CROSS_PAD = 6;
+const HYST_PAD = 18;
 const MAX_DOTS = 160;
 const MAX_COMETS = 24;
 const TAIL_SAMPLES = 8;
@@ -346,33 +349,74 @@ export class Topology {
     const cols = this.columns(CORE_ORDER.length);
     const rows = Math.ceil(CORE_ORDER.length / cols);
     const index = CORE_ORDER.indexOf(container.name);
+    let anchor;
     if (index >= 0) {
-      return this.clamp(
+      const slot = this.clamp(
         this.gridPos(Math.floor(index / rows), index % rows, cols, rows), size);
+      if (!this.collides(slot, size.w, size.h, GAP)) return slot;
+      anchor = slot;
+    } else {
+      anchor = this.peerAnchor(container);
     }
-    const anchor = this.peerAnchor(container);
-    const { w: width, h: height } = this.bounds();
+
     const step = { x: size.w + GAP, y: this.rowPitch(rows) };
-    const rings = [
-      [1, 0], [-1, 0], [0, 1], [0, -1],
-      [1, 1], [-1, 1], [1, -1], [-1, -1],
-    ];
-    for (let radius = 1; radius <= 4; radius += 1) {
-      for (const [dx, dy] of rings) {
+    const gridCandidates = [];
+    for (let dx = -4; dx <= 4; dx += 1) {
+      for (let dy = -3; dy <= 3; dy += 1) {
+        if (dx === 0 && dy === 0) continue;
         const candidate = {
-          x: anchor.x + dx * step.x * radius,
-          y: anchor.y + dy * step.y * radius,
+          x: anchor.x + dx * step.x,
+          y: anchor.y + dy * step.y,
         };
         const clamped = this.clamp(candidate, size);
         if (Math.abs(clamped.x - candidate.x) > 1 ||
             Math.abs(clamped.y - candidate.y) > 1) continue;
-        if (!this.collides(clamped, size.w, size.h)) return clamped;
+        gridCandidates.push({
+          pos: clamped,
+          dist: Math.hypot(clamped.x - anchor.x, clamped.y - anchor.y),
+        });
       }
     }
-    return this.clamp({
-      x: PAD + ((this.entries.size * (size.w + GAP)) % Math.max(size.w, width - size.w)),
-      y: TOP_PAD + ((this.entries.size * 22) % Math.max(size.h, height - size.h)),
-    }, size);
+    gridCandidates.sort((a, b) => a.dist - b.dist);
+    for (const item of gridCandidates) {
+      if (!this.collides(item.pos, size.w, size.h, GAP)) return item.pos;
+    }
+
+    const { w, h } = this.bounds();
+    const maxX = Math.max(PAD, w - size.w - PAD);
+    const maxY = Math.max(TOP_PAD, h - size.h);
+    const stride = 24;
+    for (const margin of [GAP, 8]) {
+      let best = null;
+      let bestDist = Infinity;
+      for (let y = TOP_PAD; y <= maxY; y += stride) {
+        for (let x = PAD; x <= maxX; x += stride) {
+          const candidate = { x, y };
+          if (this.collides(candidate, size.w, size.h, margin)) continue;
+          const dist = Math.hypot(x - anchor.x, y - anchor.y);
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = candidate;
+          }
+        }
+      }
+      if (best) return best;
+    }
+
+    let best = this.clamp(anchor, size);
+    let bestScore = Infinity;
+    for (let y = TOP_PAD; y <= maxY; y += stride) {
+      for (let x = PAD; x <= maxX; x += stride) {
+        const area = this.overlapArea({ x, y }, size.w, size.h);
+        const dist = Math.hypot(x - anchor.x, y - anchor.y);
+        const score = area * 1000 + dist;
+        if (score < bestScore) {
+          bestScore = score;
+          best = { x, y };
+        }
+      }
+    }
+    return best;
   }
 
   peerAnchor(container) {
@@ -389,19 +433,32 @@ export class Topology {
     return fallback;
   }
 
-  collides(pos, width, height) {
+  collides(pos, width, height, margin = GAP) {
     for (const entry of this.entries.values()) {
       if (!entry.pos) continue;
       const other = entry.pos;
       const otherSize = this.cardSize(entry);
       const overlap =
-        pos.x < other.x + otherSize.w + GAP &&
-        pos.x + width + GAP > other.x &&
-        pos.y < other.y + otherSize.h + GAP &&
-        pos.y + height + GAP > other.y;
+        pos.x < other.x + otherSize.w + margin &&
+        pos.x + width + margin > other.x &&
+        pos.y < other.y + otherSize.h + margin &&
+        pos.y + height + margin > other.y;
       if (overlap) return true;
     }
     return false;
+  }
+
+  overlapArea(pos, width, height) {
+    let total = 0;
+    for (const entry of this.entries.values()) {
+      if (!entry.pos) continue;
+      const other = entry.pos;
+      const otherSize = this.cardSize(entry);
+      const ox = Math.max(0, Math.min(pos.x + width, other.x + otherSize.w) - Math.max(pos.x, other.x));
+      const oy = Math.max(0, Math.min(pos.y + height, other.y + otherSize.h) - Math.max(pos.y, other.y));
+      total += ox * oy;
+    }
+    return total;
   }
 
   place(entry) {
@@ -480,9 +537,16 @@ export class Topology {
   onConnect(message) {
     const key = linkKey(message);
     if (!this.links.has(key)) {
-      const el = svg("path", { class: "link", opacity: 0 });
+      const el = svg("path", {
+        class: "link",
+        opacity: 0,
+        stroke: COLORS.link,
+        "stroke-width": 2,
+        fill: "none",
+        "marker-end": "url(#arrow)",
+      });
       this.linksSvg.append(el);
-      this.links.set(key, { ...message, el });
+      this.links.set(key, { ...message, el, offset: null, path: null });
       requestAnimationFrame(() => this.renderLinks());
     }
     this.renderLinks();
@@ -516,6 +580,43 @@ export class Topology {
     return { x: cx + dx * t, y: cy + dy * t };
   }
 
+  arcControl(mid, normal, side, offset) {
+    return {
+      x: mid.x + normal.x * offset * side,
+      y: mid.y + normal.y * offset * side,
+    };
+  }
+
+  evaluateArc(pa, pc, pb, link, pad = CROSS_PAD) {
+    const skip = new Set();
+    if (link.src === "internet" || link.dst === "internet") {
+      if (this.internetId) skip.add(this.internetId);
+    }
+    if (link.src !== "internet") skip.add(link.src);
+    if (link.dst !== "internet") skip.add(link.dst);
+    const { w: stageW, h: stageH } = this.bounds();
+    let crossings = 0;
+    let outOfBounds = 0;
+    for (const t of ARC_SAMPLES) {
+      const point = quadPoint(pa, pc, pb, t);
+      if (point.x < PAD || point.x > stageW - PAD ||
+          point.y < PAD || point.y > stageH - PAD) {
+        outOfBounds += 1;
+      }
+      for (const [id, entry] of this.entries) {
+        if (skip.has(id) || !entry.pos || entry.entering) continue;
+        const box = entry.pos;
+        const { w, h } = this.cardSize(entry);
+        if (point.x > box.x - pad && point.x < box.x + w + pad &&
+            point.y > box.y - pad && point.y < box.y + h + pad) {
+          crossings += 1;
+          break;
+        }
+      }
+    }
+    return { crossings, outOfBounds };
+  }
+
   computePath(link) {
     const a = this.nodeBox(link.src);
     const b = this.nodeBox(link.dst);
@@ -524,55 +625,63 @@ export class Topology {
     const centerB = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
     const pa = this.borderPoint(a, centerB);
     const pb = this.borderPoint(b, centerA);
-    const dx = pb.x - pa.x;
-    const dy = pb.y - pa.y;
-    const length = Math.hypot(dx, dy) || 1;
-    const normal = { x: -dy / length, y: dx / length };
+    let dx = pb.x - pa.x;
+    let dy = pb.y - pa.y;
+    let length = Math.hypot(dx, dy);
+    if (length < 1) {
+      dx = centerB.x - centerA.x;
+      dy = centerB.y - centerA.y;
+      length = Math.hypot(dx, dy);
+    }
+    const normal = length >= 1
+      ? { x: -dy / length, y: dx / length }
+      : { x: 0, y: -1 };
     const side = link.src < link.dst ? 1 : -1;
     const mid = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
 
-    let best = null;
-    for (const offset of ARC_OFFSETS) {
-      const control = {
-        x: mid.x + normal.x * offset * side,
-        y: mid.y + normal.y * offset * side,
-      };
-      const crossings = this.countCrossings(pa, control, pb, link);
-      if (crossings === 0) return { pa, pc: control, pb };
-      if (!best || crossings < best.crossings) {
-        best = { pa, pc: control, pb, crossings };
-      }
-    }
-    return best;
-  }
-
-  countCrossings(pa, pc, pb, link) {
-    const skip = new Set();
-    if (link.src === "internet" || link.dst === "internet") {
-      if (this.internetId) skip.add(this.internetId);
-    }
-    if (link.src !== "internet") skip.add(link.src);
-    if (link.dst !== "internet") skip.add(link.dst);
-    let count = 0;
-    for (const t of [0.2, 0.35, 0.5, 0.65, 0.8]) {
-      const point = quadPoint(pa, pc, pb, t);
-      for (const [id, entry] of this.entries) {
-        if (skip.has(id) || !entry.pos || entry.entering) continue;
-        const box = entry.pos;
-        const { w, h } = this.cardSize(entry);
-        if (point.x > box.x - 6 && point.x < box.x + w + 6 &&
-            point.y > box.y - 6 && point.y < box.y + h + 6) {
-          count += 1;
-          break;
+    // Keep the current offset while it stays clear and in-bounds, only
+    // snapping back to a tighter offset once that offset has extra margin.
+    if (link.offset !== null) {
+      const curPc = this.arcControl(mid, normal, side, link.offset);
+      const curScore = this.evaluateArc(pa, curPc, pb, link, CROSS_PAD);
+      if (curScore.crossings === 0 && curScore.outOfBounds === 0) {
+        const curIdx = ARC_OFFSETS.indexOf(link.offset);
+        for (let i = 0; i < curIdx; i += 1) {
+          const offset = ARC_OFFSETS[i];
+          const pc = this.arcControl(mid, normal, side, offset);
+          const score = this.evaluateArc(pa, pc, pb, link, HYST_PAD);
+          if (score.crossings === 0 && score.outOfBounds === 0) {
+            link.offset = offset;
+            return { pa, pc, pb };
+          }
         }
+        return { pa, pc: curPc, pb };
       }
     }
-    return count;
+
+    let best = null;
+    let bestPenalty = Infinity;
+    for (const offset of ARC_OFFSETS) {
+      const pc = this.arcControl(mid, normal, side, offset);
+      const { crossings, outOfBounds } = this.evaluateArc(pa, pc, pb, link, CROSS_PAD);
+      if (crossings === 0 && outOfBounds === 0) {
+        link.offset = offset;
+        return { pa, pc, pb };
+      }
+      const penalty = outOfBounds * 10 + crossings;
+      if (penalty < bestPenalty) {
+        bestPenalty = penalty;
+        best = { pa, pc, pb, offset };
+      }
+    }
+    link.offset = best.offset;
+    return { pa: best.pa, pc: best.pc, pb: best.pb };
   }
 
   renderLinks() {
     for (const link of this.links.values()) {
       const path = this.computePath(link);
+      link.path = path;
       if (!path) {
         link.el.setAttribute("opacity", 0);
         continue;
@@ -582,10 +691,6 @@ export class Topology {
         "d", "M " + path.pa.x + " " + path.pa.y +
         " Q " + path.pc.x + " " + path.pc.y +
         " " + path.pb.x + " " + path.pb.y);
-      link.el.setAttribute("stroke", COLORS.link);
-      link.el.setAttribute("stroke-width", 2);
-      link.el.setAttribute("fill", "none");
-      link.el.setAttribute("marker-end", "url(#arrow)");
     }
   }
 
@@ -630,7 +735,7 @@ export class Topology {
     for (const dot of this.dots) {
       const t = (now - dot.start - dot.delay) / dot.duration;
       if (t < 0 || t >= 1) continue;
-      const path = this.computePath(dot.link);
+      const path = dot.link.path || this.computePath(dot.link);
       if (!path) continue;
       const point = quadPoint(path.pa, path.pc, path.pb, t);
       dot.el.setAttribute("cx", point.x);
@@ -658,7 +763,7 @@ export class Topology {
         dot.el.remove();
         continue;
       }
-      const path = this.computePath(dot.link);
+      const path = dot.link.path || this.computePath(dot.link);
       if (!path) {
         aliveDots.push(dot);
         continue;

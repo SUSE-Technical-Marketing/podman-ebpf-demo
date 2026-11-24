@@ -21,11 +21,11 @@
 
 ## Layout
 
-- **Top Header (Pine)**: SUSE logo and bilingual title/subtitle on the left; live probe/WebSocket status dot and active container count on the right.
+- **Top Header (Pine)**: SUSE logo and bilingual title/subtitle on the left; live probe/WebSocket status dot (starting in the reconnecting state until both WebSockets open) and active container count on the right.
 - **Left Workspace**:
   - **Topology Stage**: Draggable container cards layered with SVG groups for TCP arrows (`edges`), TCP packet dots (`packets`), and eBPF event comets (`ebpf-dots`).
   - **Bottom eBPF Sources Bar** (inside stage bottom): 6 live source badges—`openat()`, `exec()`, `create`, `tcp`, `close()`, `delete`—acting as visual launch origins for incoming eBPF events.
-  - **Lifecycle Controls Bar**: Server-rendered template `<select>` (starting with `random`), **Create Container**, **Destroy Container** (enabled for any selected non-Internet container), and **Reset Demo**.
+  - **Lifecycle Controls Bar**: Server-rendered template `<select autocomplete="off">` (defaulting to `random` with `selected`), **Create Container**, **Destroy Container** (enabled for any selected non-Internet container), and **Reset Demo**.
 - **Right Sidebar**: Bounded rolling eBPF event feed with a Pause/Resume toggle that pauses the entire UI.
 
 ## Container Cards & Positioning (`topology.js`)
@@ -35,13 +35,14 @@
 - **Grid placement**:
   - Core containers fill a column-major grid, two rows preferred (3×2) and one row added per column drop when the stage narrows: `traffic-gen`/`wan-sink`, `api-gateway`/`postgres-db`, `valkey-queue`/`image-worker-1`. Rows anchor to the top (a wrapping notice must not shuffle every card) and stay clear of the bottom eBPF Sources bar. Both column and row pitches use gaps clamped between a minimum and a maximum, so cards have generous horizontal and vertical breathing room without drifting across the stage, with vertical base height accounting for wrapped bilingual role labels and the late-loading CJK font.
   - Deleting a container leaves remaining cards in place and frees its slot.
-  - New containers are placed in the best non-overlapping open slot near their peers at the same pitch using measured post-render card bounds. Peers by role: `worker` -> `valkey-queue`/`postgres-db`, `queue` -> `valkey-queue`, `database` -> `postgres-db`, `load-gen` -> `api-gateway`.
+  - Core containers take their grid slot when free; if a dragged card occupies that slot, they fall back to the same non-overlapping placement search anchored at the grid slot.
+  - New containers use measured post-render card bounds to pick the closest collision-free slot to their peer: first checking grid-pitched cells around the peer, then scanning the full usable stage (with full gap clearance, then relaxed clearance) when dragged cards block the grid, and finally minimizing overlap area only if the stage is completely packed. Peers by role: `worker` -> `valkey-queue`/`postgres-db`, `queue` -> `valkey-queue`, `database` -> `postgres-db`, `load-gen` -> `api-gateway`.
   - Users can drag any card freely (clamped above the eBPF Sources bar); dragged positions stay pinned, and a resize re-grids only the cards nobody has dragged.
 
 ## TCP Arrows & Packet Animation (`topology.js`)
 
-- **Non-intersecting arrows**: Directed quadratic Bézier paths anchored at card edges with arrowheads, all drawn in Jungle green (including links to/from `Internet`). Opposite-direction edges use opposite arc sides. Candidate normal offsets are tested against padded bounding boxes of other cards, choosing the first clear arc (or the one crossing fewest boxes when crowded).
-- **Event-driven packet dots**: Each `WS /traffic` `packet` message spawns Jungle green SVG `<circle>` dots (scaled logarithmically by bytes, staggered across the interval) animated in `Topology`'s shared `requestAnimationFrame` loop using parametric `t ∈ [0, 1]` along the live path so card drags keep dots attached. Concurrent dots are capped globally and skipped while `document.hidden`.
+- **Non-intersecting arrows**: Directed quadratic Bézier paths anchored at card edges with arrowheads, all drawn in Jungle green (including links to/from `Internet`), with static stroke/marker attributes set once on creation. Opposite-direction edges prefer opposite arc sides (trying same-side offsets before flipping sides). Candidate normal offsets are sampled along the curve against padded bounding boxes of other cards and the stage bounds, retaining the current offset via hysteresis while it stays clear and in-bounds so dragging cards does not cause arrows to flicker or clip off-stage.
+- **Event-driven packet dots**: Each `WS /traffic` `packet` message spawns Jungle green SVG `<circle>` dots (scaled logarithmically by bytes, staggered across the interval) animated in `Topology`'s shared `requestAnimationFrame` loop using parametric `t ∈ [0, 1]` along the link's cached live path so card drags keep dots attached to the arrow. Concurrent dots are capped globally and skipped while `document.hidden`.
 
 ## eBPF Event Comets & Lifecycle Animations (`topology.js`)
 

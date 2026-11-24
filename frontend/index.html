@@ -17,7 +17,7 @@
       </div>
     </div>
     <div class="header-status">
-      <div class="probe" id="probe">
+      <div class="probe is-down" id="probe">
         <span class="dot" aria-hidden="true"></span>
         <span class="probe-active">$lbl_probe_active</span>
         <span class="probe-down">$lbl_probe_down</span>
@@ -44,7 +44,7 @@
       <div class="controls">
         <label class="select-wrap">
           <span>$lbl_template</span>
-          <select id="template">$template_options</select>
+          <select id="template" autocomplete="off">$template_options</select>
         </label>
         <button id="btn-create" class="btn primary" type="button">$btn_create</button>
         <button id="btn-destroy" class="btn danger" type="button" disabled>$btn_destroy</button>
