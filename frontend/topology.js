@@ -2,7 +2,9 @@
 
 const CARD_W = 180;
 const CARD_H = 96;
-const GAP = 18;
+const GAP = 24; // minimum space between two cards
+const GAP_MAX = 96; // never spread the grid across the whole stage
+const ROW_PITCH = 130; // card height plus slack for wrapped role labels
 const PAD = 12;
 const BOTTOM_INSET = 72; // keep cards clear of the sources bar
 const COLORS = {
@@ -15,18 +17,19 @@ const COLORS = {
   internal: "#30ba78",
   external: "#2453ff",
 };
-const CORE_LAYOUT = {
-  "wan-sink": [0.02, 0.2],
-  "traffic-gen": [0.24, 0.06],
-  "api-gateway": [0.44, 0.3],
-  "valkey-queue": [0.64, 0.08],
-  "postgres-db": [0.64, 0.5],
-  "image-worker-1": [0.84, 0.28],
-};
+// Core cards fill the grid column-major, two rows preferred.
+const CORE_ORDER = [
+  "wan-sink", "egress-client",
+  "traffic-gen", "api-gateway",
+  "valkey-queue", "postgres-db",
+  "image-worker-1",
+];
 const PEERS = {
   worker: ["valkey-queue", "postgres-db"],
   "load-gen": ["api-gateway"],
   "egress-client": ["wan-sink"],
+  queue: ["valkey-queue"],
+  database: ["postgres-db"],
 };
 const ARC_OFFSETS = [26, -26, 56, -56, 96, -96, 144, -144];
 const MAX_DOTS = 160;
@@ -118,7 +121,8 @@ export class Topology {
       return;
     }
     const el = this.buildCard(container);
-    entry = { el, data: container, pos: null, dragging: false, drag: null };
+    entry = { el, data: container, pos: null, dragging: false, drag: null,
+              pinned: false };
     this.entries.set(container.id, entry);
     this.cardsEl.append(el);
     this.bindDrag(entry);
@@ -228,18 +232,37 @@ export class Topology {
 
   // --- placement ----------------------------------------------------------
 
+  columns(count) {
+    const { w } = this.bounds();
+    const fit = Math.floor((w - 2 * PAD + GAP) / (CARD_W + GAP));
+    return Math.max(1, Math.min(fit, Math.ceil(count / 2)));
+  }
+
+  gridPos(col, row, cols) {
+    const { w } = this.bounds();
+    const usable = w - 2 * PAD;
+    const spare = Math.max(0, usable - CARD_W * cols);
+    const gapX = cols > 1
+      ? Math.min(GAP_MAX, Math.max(GAP, spare / (cols - 1)))
+      : 0;
+    const width = CARD_W * cols + gapX * (cols - 1);
+    const left = PAD + Math.max(0, (usable - width) / 2);
+    // Rows stay anchored to the top: a wrapping notice resizes the stage and
+    // would otherwise move every card.
+    return { x: left + col * (CARD_W + gapX), y: PAD + row * ROW_PITCH };
+  }
+
   initialPos(container, size = { w: CARD_W, h: CARD_H }) {
-    const { w, h } = this.bounds();
-    const core = CORE_LAYOUT[container.name];
-    if (core) {
+    const index = CORE_ORDER.indexOf(container.name);
+    if (index >= 0) {
+      const cols = this.columns(CORE_ORDER.length);
+      const rows = Math.ceil(CORE_ORDER.length / cols);
       return this.clamp(
-        { x: core[0] * (w - size.w), y: core[1] * (h - size.h) },
-        size,
-      );
+        this.gridPos(Math.floor(index / rows), index % rows, cols), size);
     }
     const anchor = this.peerAnchor(container);
     const { w: width, h: height } = this.bounds();
-    const step = { x: size.w + GAP, y: size.h + GAP };
+    const step = { x: size.w + GAP, y: ROW_PITCH };
     const rings = [
       [1, 0], [-1, 0], [0, 1], [0, -1],
       [1, 1], [-1, 1], [1, -1], [-1, -1],
@@ -297,9 +320,18 @@ export class Topology {
   }
 
   layoutAll() {
+    const cols = this.columns(CORE_ORDER.length);
+    const rows = Math.ceil(CORE_ORDER.length / cols);
     for (const entry of this.entries.values()) {
       if (!entry.pos) continue;
-      entry.pos = this.clamp(entry.pos, this.cardSize(entry));
+      const size = this.cardSize(entry);
+      const index = CORE_ORDER.indexOf(entry.data.name);
+      if (index >= 0 && !entry.pinned) {
+        entry.pos = this.clamp(
+          this.gridPos(Math.floor(index / rows), index % rows, cols), size);
+      } else {
+        entry.pos = this.clamp(entry.pos, size);
+      }
       this.place(entry);
     }
     this.renderLinks();
@@ -320,6 +352,7 @@ export class Topology {
     });
     el.addEventListener("pointermove", (event) => {
       if (!entry.dragging) return;
+      entry.pinned = true;
       const stageRect = this.stage.getBoundingClientRect();
       entry.pos = this.clamp({
         x: event.clientX - stageRect.left - entry.drag.dx,

@@ -32,11 +32,11 @@
 
 - **In-place patching**: Cards are created, updated, and removed by `data-container-id`, preserving active drags and enter/exit transitions.
 - **Card content**: Status dot, container name, IP address, image name, and server-translated role label (`role_label`: primary + optional secondary span).
-- **Stable positioning**:
-  - Core containers start in a deterministic left-to-right layout (`Internet` on the left, then `traffic-gen` -> `api-gateway` -> `valkey-queue` / `postgres-db` -> `image-worker-1`) clear of the bottom eBPF Sources bar.
+- **Grid placement**:
+  - Core containers fill a column-major grid, two rows preferred and one row added per column drop when the stage narrows: `Internet`/`egress-client`, `traffic-gen`/`api-gateway`, `valkey-queue`/`postgres-db`, `image-worker-1`. Rows anchor to the top (a wrapping notice must not shuffle every card) and stay clear of the bottom eBPF Sources bar. The column pitch is card width plus a gap clamped between a minimum and a maximum, so cards never touch but also never drift across the whole stage, and the row pitch carries slack for wrapped role labels and the late-loading CJK font.
   - Deleting a container leaves remaining cards in place and frees its slot.
-  - New containers are placed in the best non-overlapping open slot near their peers using measured post-render card bounds. Peers by role: `worker` -> `valkey-queue`/`postgres-db`, `load-gen` -> `api-gateway`, `egress-client` -> the `Internet` card.
-  - Users can drag any card freely (clamped above the eBPF Sources bar); dragged positions stay pinned, and window resizes clamp out-of-bounds cards into view.
+  - New containers are placed in the best non-overlapping open slot near their peers at the same pitch using measured post-render card bounds. Peers by role: `worker` -> `valkey-queue`/`postgres-db`, `queue` -> `valkey-queue`, `database` -> `postgres-db`, `load-gen` -> `api-gateway`, `egress-client` -> the `Internet` card.
+  - Users can drag any card freely (clamped above the eBPF Sources bar); dragged positions stay pinned, and a resize re-grids only the cards nobody has dragged.
 
 ## TCP Arrows & Packet Animation (`topology.js`)
 
