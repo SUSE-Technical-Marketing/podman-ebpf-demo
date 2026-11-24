@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Podman &amp; eBPF Demo</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="titles">
+      <h1>$title</h1>
+      <p>$subtitle</p>
+    </div>
+    <div class="header-status">
+      <div class="probe" id="probe">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="probe-active">$lbl_probe_active</span>
+        <span class="probe-down">$lbl_probe_down</span>
+      </div>
+      <div class="counter">
+        <span>$lbl_containers</span>
+        <strong id="container-count">0</strong>
+      </div>
+      <img class="logo" src="/static/logo.svg" alt="SUSE">
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="stage-panel">
+      <div class="stage" id="stage">
+        <svg class="layer" id="links" aria-hidden="true"></svg>
+        <svg class="layer" id="packets" aria-hidden="true"></svg>
+        <svg class="layer" id="ebpf" aria-hidden="true"></svg>
+        <div class="cards" id="cards"></div>
+        <div class="sources" id="sources">
+          <span class="sources-label">$lbl_sources</span>
+          $sources
+        </div>
+      </div>
+      <div class="controls">
+        <label class="select-wrap">
+          <span>$lbl_template</span>
+          <select id="template">$template_options</select>
+        </label>
+        <button id="btn-create" class="btn primary" type="button">$btn_create</button>
+        <button id="btn-destroy" class="btn danger" type="button" disabled>$btn_destroy</button>
+        <button id="btn-reset" class="btn" type="button">$btn_reset</button>
+        <span class="notice" id="notice" role="status"></span>
+      </div>
+    </section>
+
+    <aside class="feed-panel">
+      <div class="feed-head">
+        <h2>$lbl_events</h2>
+        <button id="btn-pause" class="btn small" type="button"><span class="when-running">$btn_pause</span><span class="when-paused">$btn_resume</span></button>
+      </div>
+      <ul class="feed" id="feed">
+        <li class="feed-empty">$lbl_empty_feed</li>
+      </ul>
+    </aside>
+  </main>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

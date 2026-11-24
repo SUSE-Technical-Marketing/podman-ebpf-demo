@@ -1,0 +1,109 @@
+// Wiring: WebSockets, feed, topology and the lifecycle controls.
+
+import { connectSocket, createContainer, destroyContainer, resetDemo } from "./api.js";
+import { Feed } from "./feed.js";
+import { Topology } from "./topology.js";
+
+const statusEl = document.getElementById("probe");
+const countEl = document.getElementById("container-count");
+const noticeEl = document.getElementById("notice");
+const destroyBtn = document.getElementById("btn-destroy");
+const createBtn = document.getElementById("btn-create");
+const resetBtn = document.getElementById("btn-reset");
+const templateSelect = document.getElementById("template");
+const pauseBtn = document.getElementById("btn-pause");
+
+const socketState = { events: false, traffic: false };
+
+function setSocketState(name, up) {
+  socketState[name] = up;
+  const healthy = socketState.events && socketState.traffic;
+  statusEl.classList.toggle("is-down", !healthy);
+}
+
+function notice(text) {
+  noticeEl.textContent = text || "";
+  if (text) setTimeout(() => { if (noticeEl.textContent === text) noticeEl.textContent = ""; }, 4000);
+}
+
+const topology = new Topology({
+  stage: document.getElementById("stage"),
+  cards: document.getElementById("cards"),
+  links: document.getElementById("links"),
+  packets: document.getElementById("packets"),
+  ebpf: document.getElementById("ebpf"),
+  sources: document.getElementById("sources"),
+  onSelect: (id) => {
+    const container = id ? topology.selectedContainer() : null;
+    destroyBtn.disabled = !container || container.role === "internet";
+  },
+});
+
+const feed = new Feed(document.getElementById("feed"), pauseBtn);
+
+function updateCount() {
+  countEl.textContent = String(topology.count());
+}
+
+connectSocket("/events", {
+  onStatus: (up) => setSocketState("events", up),
+  onMessage: (message) => {
+    if (message.type === "snapshot") {
+      topology.reconcile(message.containers || []);
+      feed.replace(message.events || []);
+      updateCount();
+      return;
+    }
+    if (message.type === "container_create") {
+      topology.upsert(message.container);
+      updateCount();
+      return;
+    }
+    if (message.type === "container_delete") {
+      topology.remove(message.container.id);
+      updateCount();
+      return;
+    }
+    if (message.type === "ebpf") {
+      feed.add(message);
+      topology.pulse(message.category, message.container_id);
+    }
+  },
+});
+
+connectSocket("/traffic", {
+  onStatus: (up) => setSocketState("traffic", up),
+  onMessage: (message) => {
+    if (message.type === "snapshot") {
+      topology.resetLinks();
+      for (const link of message.links || []) topology.onConnect(link);
+      return;
+    }
+    if (message.type === "connect") topology.onConnect(message);
+    else if (message.type === "packet") topology.onPacket(message);
+    else if (message.type === "disconnect") topology.onDisconnect(message);
+  },
+});
+
+createBtn.addEventListener("click", async () => {
+  createBtn.disabled = true;
+  notice("");
+  const result = await createContainer(templateSelect.value);
+  createBtn.disabled = false;
+  if (!result.ok) notice(result.payload?.error || "create failed");
+});
+
+destroyBtn.addEventListener("click", async () => {
+  const container = topology.selectedContainer();
+  if (!container) return;
+  destroyBtn.disabled = true;
+  const result = await destroyContainer(container.id);
+  if (!result.ok && result.status !== 404) notice(result.payload?.error || "delete failed");
+});
+
+resetBtn.addEventListener("click", async () => {
+  resetBtn.disabled = true;
+  const result = await resetDemo();
+  resetBtn.disabled = false;
+  if (!result.ok) notice(result.payload?.error || "reset failed");
+});

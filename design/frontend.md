@@ -4,7 +4,7 @@
 
 - **Vanilla JS only**: Small ES modules (`app.js`, `api.js`, `topology.js`, `feed.js`), no build step, no external JS/CSS frameworks.
 - **No frontend config or i18n logic**: Bilingual labels and template `<option>` elements are server-rendered into `index.html`; dynamic labels arrive pre-formatted from the backend.
-- **Offline assets**: Pure CSS using SUSE brand custom properties, inline SVGs for icons and the SUSE logo, and a subsetted OFL Noto Sans JP `.woff2` font in `frontend/fonts/` paired with `lang="ja"` on secondary spans for reliable CJK rendering.
+- **Offline assets**: Pure CSS using SUSE brand custom properties, the official SUSE logo lockup (White-negative, i.e. white wordmark plus Jungle chameleon) and a chameleon favicon as offline SVG assets, inline SVG icons, and a subsetted OFL Noto Sans JP `.woff2` font in `frontend/fonts/` paired with `lang="ja"` on secondary spans for reliable CJK rendering.
 - **Safe DOM updates**: Dynamic text uses `textContent` (never `innerHTML`).
 
 ## SUSE Color Tokens (`frontend/styles.css`)
@@ -21,10 +21,10 @@
 
 ## Layout
 
-- **Top Header (Pine)**: SUSE logo, bilingual title/subtitle, live probe/WebSocket status dot, active container count.
+- **Top Header (Pine)**: bilingual title/subtitle on the left; live probe/WebSocket status dot, active container count, and the SUSE logo on the right.
 - **Left Workspace**:
   - **Topology Stage**: Draggable container cards layered with SVG groups for TCP arrows (`edges`), TCP packet dots (`packets`), and eBPF event comets (`ebpf-dots`).
-  - **Bottom eBPF Sources Bar** (inside stage bottom): 5 live source badges—`openat()`, `exec()`, `create`, `tcp`, `delete/close`—acting as visual launch origins for incoming eBPF events.
+  - **Bottom eBPF Sources Bar** (inside stage bottom): 6 live source badges—`openat()`, `exec()`, `create`, `tcp`, `close()`, `delete`—acting as visual launch origins for incoming eBPF events.
   - **Lifecycle Controls Bar**: Server-rendered template `<select>`, **Create Container**, **Destroy Container** (enabled for any selected non-Internet container), and **Reset Demo**.
 - **Right Sidebar**: Bounded rolling eBPF event feed with Pause/Resume toggle.
 
@@ -41,11 +41,11 @@
 ## TCP Arrows & Packet Animation (`topology.js`)
 
 - **Non-intersecting arrows**: Directed quadratic Bézier paths anchored at card edges with arrowheads. Opposite-direction edges use opposite arc sides. Candidate normal offsets are tested against padded bounding boxes of other cards, choosing the first clear arc (or the one crossing fewest boxes when crowded).
-- **Event-driven packet dots**: Each `WS /traffic` `packet` message spawns SVG `<circle>` dots (scaled logarithmically by bytes, staggered across the interval) animated via `requestAnimationFrame` using parametric `t ∈ [0, 1]` along the live path so card drags keep dots attached. Concurrent dots per edge are capped and skipped while `document.hidden`.
+- **Event-driven packet dots**: Each `WS /traffic` `packet` message spawns SVG `<circle>` dots (scaled logarithmically by bytes, staggered across the interval) animated via `requestAnimationFrame` using parametric `t ∈ [0, 1]` along the live path so card drags keep dots attached. Concurrent dots are capped globally and skipped while `document.hidden`.
 
 ## eBPF Event Comet Dots (`topology.js`)
 
-- When `WS /events` delivers an eBPF event with `category` (`openat`, `exec`, `create`, `tcp`, `delete`) and `container_id`:
+- When `WS /events` delivers an eBPF event with `category` (`openat`, `exec`, `create`, `tcp`, `close`, `delete`) and `container_id`:
   1. Pulses the matching source badge in the bottom eBPF Sources bar.
   2. Launches a colored dot along a direct path (straight or slight curve, never overshooting above the card) from the source badge to the target container card.
   3. Draws a tapered comet tail (an SVG teardrop/wedge polygon with a `<linearGradient>` fading from category color at the head to transparent at the tip).
