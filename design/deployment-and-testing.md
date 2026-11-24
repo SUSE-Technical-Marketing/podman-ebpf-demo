@@ -46,7 +46,7 @@ Favor integration tests over unit tests; no runtime mock mode is maintained.
 Real `ig` JSONL outputs (`trace_tcp`, `top_tcp`, `trace_open`, `trace_exec`) and Podman API responses (`podman_network.json`, `podman_containers_compat.json`, `podman_events.jsonl`, `proc_meminfo.txt`) recorded via `scripts/record-fixtures.sh`. The committed set was recorded with `ig` v0.56.0 against an ad-hoc `rec-server`/`rec-worker` pair; it is re-recorded at the pinned `ig` version against the real demo stack, including egress rows for the `Internet` card. Until then, egress coverage replays `top_tcp_egress_derived.jsonl`/`trace_tcp_egress_derived.jsonl`, derived from recorded rows by substituting an external address.
 
 ### 2. Backend Integration Tests (`tests/test_integration.py`)
-Runs the real `aiohttp` application against a fake Podman HTTP handler and replays `tests/fixtures/` through the real parsers and state machine:
+Runs the real `aiohttp` application against a fake Podman HTTP handler served on a Unix socket, with `ig` spawning disabled and the feed throttle off, and replays `tests/fixtures/` through the real parsers and state machine:
 - `GET /` renders dual-language HTML (`--lang ja`), English-only HTML (`--lang none`), template `<select>`, and eBPF Sources bar.
 - `WS /events` delivers initial snapshots, container create/delete, allowlisted `openat`, normalized `execve`, and `tcp` events with `category` and `container_id`.
 - `WS /traffic` delivers `connect`, `packet`, and TTL/delete `disconnect` across container and `"internet"` edges while dropping gateway/loopback traffic.
@@ -55,5 +55,5 @@ Runs the real `aiohttp` application against a fake Podman HTTP handler and repla
 ### 3. Runner (`Makefile`)
 `make test` bootstraps `.venv` from `requirements.txt` and runs the integration tests, `make smoke` runs the live smoke test, `make demo-app`/`make visualizer` build the two images, `make record` wraps `scripts/record-fixtures.sh`, `make stop` tears the demo down.
 
-### 4. Live End-to-End Smoke Test (`tests/smoke_e2e.sh`)
-Runs offline on SLE 15 SP7 and Tumbleweed: executes `deploy/start.sh`, verifies live WebSocket telemetry (TCP + `openat` + `execve`), spawns a container, deletes `postgres-db` (verifying fast teardown and no leaked volumes), triggers `POST /reset`, and checks recovery.
+### 4. Live End-to-End Smoke Test (`tests/smoke_e2e.sh`, `tests/smoke_ws.py`)
+Runs offline on SLE 15 SP7 and Tumbleweed: executes `deploy/start.sh`, verifies live WebSocket telemetry (TCP + `openat` + `execve`) with `tests/smoke_ws.py` executed inside the visualizer image, spawns a container, deletes `postgres-db` (verifying fast teardown and no leaked volumes), triggers `POST /reset`, and checks recovery.

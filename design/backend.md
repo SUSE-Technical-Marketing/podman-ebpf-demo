@@ -20,8 +20,8 @@ Communicates over `/run/podman/podman.sock` via `aiohttp.UnixConnector`:
 
 - **Offline guard**: At startup the backend verifies that all demo images exist locally (`GET /v4.0.0/libpod/images/{name}/exists`) and exits non-zero with the missing image name otherwise, so an offline demo never hangs on a pull.
 - **Subnet auto-discovery**: Reads the IPv4 subnet from `GET /v4.0.0/libpod/networks/ebpf-demo/json` at startup to filter out unindexed in-subnet IPs (such as the `aardvark-dns` gateway or starting containers) so they are not classified as `"internet"`.
-- **Container inventory**: Re-lists demo containers via the compat endpoint `GET /containers/json?filters={"label":["com.suse.ebpf-demo=true"]}` (which includes `NetworkSettings.Networks.<net>.IPAddress` and 64-char `Id`, stripping the leading `/` from `Names`) on startup and on every Podman `start`, `died`, or `remove` event (`GET /v4.0.0/libpod/events` with `ClientTimeout(total=None, sock_read=None)`), diffing to emit `container_create` and `container_delete`.
-- **Mutation serialization & memory limits**: A single `asyncio.Lock` guards startup seeding, `POST /container`, `DELETE /container/{id}`, and `POST /reset`. Every container is created with `resource_limits.memory.limit` (`128 MiB` for Python roles and Valkey, `256 MiB` for Postgres). Spawned containers are named `<base>-<n>` with the lowest unused `n` for that base (`image-worker-1`, `traffic-gen-2`, ...).
+- **Container inventory**: Re-lists demo containers via the compat endpoint `GET /containers/json?filters={"label":["com.suse.ebpf-demo=true"]}` (which includes `NetworkSettings.Networks.<net>.IPAddress` and 64-char `Id`, stripping the leading `/` from `Names`) on startup and on every Podman `start`, `died`, or `remove` event (`GET /v4.0.0/libpod/events` with `ClientTimeout(total=None, sock_read=None)`), serialized by a dedicated sync lock and diffed to emit `container_create` and `container_delete`.
+- **Mutation serialization & memory limits**: A single `asyncio.Lock` guards startup seeding, `POST /container`, `DELETE /container/{id}`, and `POST /reset`. Core seeding removes any stale stopped container of the same name before recreating. Every container is created with `resource_limits.memory.limit` (`128 MiB` for Python roles and Valkey, `256 MiB` for Postgres). Spawned containers are named `<base>-<n>` with the lowest unused `n` for that base (`image-worker-1`, `traffic-gen-2`, ...).
 - **Clean deletion**: Deletes containers via `DELETE /v4.0.0/libpod/containers/{id}?force=true&timeout=1&v=true` for fast teardown and anonymous volume cleanup.
 
 ## eBPF Tracing (`backend/ig_tracer.py`)
@@ -48,7 +48,7 @@ Spawns 4 `ig run` subprocesses with a raised `asyncio` line buffer (above the 64
   3. Any other IP -> `"internet"`.
 - **Throttling**: Feed entries are rate-limited to one per `(category, container_id)` per `250 ms`, dropping the excess. The interval is a constructor argument so tests that replay recorded fixtures observe every event.
 - **Active edges**: Keyed by `(src_id, dst_id, dst_port)`.
-  - For inter-container `top_tcp` rows, processes the client row (`dst.port < 32768`, bytes `sent_raw + received_raw`) so each service link renders as one directed `client -> server` edge. For external (`"internet"`) rows, flips direction when `src.port < 32768` (inbound).
+  - Each `top_tcp` row is resolved to one directed `client -> server` edge by treating the endpoint with the port below `32768` as the server; both mirrored rows of a connection collapse onto the same edge key. Per tick an edge reports the largest `sent_raw + received_raw` of the batch. `"internet"` flows use the same rule, so a low `src.port` is inbound.
   - Emits `connect` on `WS /traffic` when an edge appears, `packet` on active ticks, and `disconnect` after a short idle TTL or immediately when either container is deleted.
 
 ## HTTP & WebSocket API
@@ -57,7 +57,7 @@ Spawns 4 `ig run` subprocesses with a raised `asyncio` line buffer (above the 64
 | :--- | :--- |
 | `GET /` | Server-rendered `index.html` (bilingual labels + template `<select>`). |
 | `GET /static/*` | Static CSS, font, and vanilla JS files. |
-| `WS /events` | Initial `{type: "snapshot", containers, events}`, then `container_create`, `container_delete`, and throttled eBPF feed entries `{type: "ebpf", category, container_id, container_name, probe, probe_label, src, dst, meta, ts}`. `container_name`/`src`/`dst` are display names, `probe_label` is `{primary, secondary, lang}` (server-translated), `src`/`dst` are only set for `tcp`/`close` entries. Containers carry `{id, name, ip, image, role, role_label}`. |
+| `WS /events` | Initial `{type: "snapshot", containers, events}`, then `container_create`, `container_delete`, and throttled eBPF feed entries `{type: "ebpf", category, container_id, container_name, probe, probe_label, src, dst, port, meta, ts}`. `container_name`/`src`/`dst` are display names, `probe_label` is `{primary, secondary, lang}` (server-translated), `src`/`dst`/`port` are set for `tcp`/`close` entries. Containers carry `{id, name, ip, image, role, role_label}`. |
 | `WS /traffic` | Initial `{type: "snapshot", links}`, then `{type: "connect"|"packet"|"disconnect", src, dst, port, bytes?, ts}`. |
 | `POST /container` | Optional JSON `{"template": "worker"|"load-gen"|"egress-client"}` (default `worker`). Returns `201 {id, name, ip, image, role}`, or `429` at the memory-derived cap. |
 | `DELETE /container/{id}` | Deletes any `com.suse.ebpf-demo=true` container (including DB/Valkey/API) except `wan-sink` (`role == "internet"`). Returns `204`, or `404` otherwise. |

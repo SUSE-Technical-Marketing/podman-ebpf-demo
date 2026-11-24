@@ -1,0 +1,41 @@
+{
+  "title": "Podman & eBPF デモ",
+  "subtitle": "コンテナ構成・TCP 通信・カーネルイベントをライブ表示",
+  "containers": "コンテナ",
+  "events": "eBPF イベント",
+  "template": "テンプレート",
+  "create": "コンテナ作成",
+  "destroy": "コンテナ削除",
+  "reset": "デモをリセット",
+  "pause": "一時停止",
+  "resume": "再開",
+  "sources": "eBPF ソース",
+  "ip": "IP",
+  "image": "イメージ",
+  "empty_feed": "イベントを待機しています…",
+  "probe_active": "eBPF プローブ稼働中",
+  "probe_down": "再接続中…",
+  "templates": {
+    "worker": "ワーカー",
+    "load-gen": "負荷生成",
+    "egress-client": "外向きクライアント"
+  },
+  "roles": {
+    "traffic-gen": "トラフィック生成",
+    "load-gen": "負荷生成",
+    "api-gateway": "API ゲートウェイ",
+    "queue": "キュー",
+    "database": "データベース",
+    "worker": "ワーカー",
+    "internet": "インターネット",
+    "egress-client": "外向きクライアント"
+  },
+  "probes": {
+    "openat": "open()",
+    "exec": "exec()",
+    "create": "作成",
+    "tcp": "tcp",
+    "close": "close()",
+    "delete": "削除"
+  }
+}

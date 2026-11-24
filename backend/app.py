@@ -1,0 +1,381 @@
+"""aiohttp server: SSR page, WebSocket hubs, Podman lifecycle, ig ingestion."""
+import argparse
+import asyncio
+import ipaddress
+import json
+import sys
+import time
+
+from aiohttp import WSMsgType, web
+
+from .config import (APP_IMAGE, CORE_IMAGES, CORE_STACK, SPAWN_TEMPLATES,
+                     WORKER_MB, Settings, compute_cap, read_host_memtotal_mb)
+from .i18n import I18n
+from .ig_tracer import IgTracer
+from .podman import Podman, PodmanError, wait_for_container
+from .state import State
+
+MAX_META = 200
+QUEUE_SIZE = 200
+
+
+class CapReached(Exception):
+    """POST /container hit the memory/subnet-derived limit."""
+
+
+class Hub:
+    """One bounded queue per WebSocket; old telemetry is dropped when full."""
+
+    def __init__(self):
+        self.channels = {"events": set(), "traffic": set()}
+
+    def add(self, channel, client):
+        self.channels[channel].add(client)
+
+    def discard(self, channel, client):
+        self.channels[channel].discard(client)
+
+    async def broadcast(self, channel, message):
+        for client in list(self.channels[channel]):
+            if client.queue.full():
+                try:
+                    client.queue.get_nowait()
+                except asyncio.QueueEmpty:
+                    pass
+            client.queue.put_nowait(message)
+
+
+class Client:
+    def __init__(self, ws):
+        self.ws = ws
+        self.queue: asyncio.Queue = asyncio.Queue(maxsize=QUEUE_SIZE)
+
+
+class Backend:
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.i18n = I18n(settings.lang)
+        self.state = State(self.i18n, cap=0,
+                           edge_ttl=settings.edge_ttl,
+                           throttle=settings.throttle,
+                           host_root=settings.host_root)
+        self.podman = Podman(settings)
+        self.hub = Hub()
+        self.tracer = IgTracer(settings, self.ingest)
+        self.lock = asyncio.Lock()
+        self._sync_lock = asyncio.Lock()
+        self.template = (settings.frontend_dir / "index.html").read_text()
+
+    def render(self) -> str:
+        return self.i18n.render(self.template)
+
+    # --- lifecycle ---------------------------------------------------------
+
+    async def start(self):
+        await self.podman.open()
+        network = await self.podman.network()
+        subnet = ipaddress.ip_network(network["subnets"][0]["subnet"])
+        self.state.set_subnet(subnet)
+        self.state.cap = compute_cap(
+            read_host_memtotal_mb(self.settings.host_root), subnet)
+        missing = [image for image in CORE_IMAGES
+                   if not await self.podman.image_exists(image)]
+        if missing:
+            raise RuntimeError(
+                "missing demo images, load the offline archive first: "
+                + ", ".join(missing))
+        await self.sync_inventory()
+        async with self.lock:
+            await self._seed_locked()
+
+    async def sync_inventory(self):
+        async with self._sync_lock:
+            containers = await self.podman.containers()
+            created, deleted, disconnects = self.state.sync(containers)
+            for container in created:
+                await self.hub.broadcast("events", {
+                    "type": "container_create",
+                    "container": self.state.container_payload(container),
+                })
+                entry = self.state.feed("create", container.id, time.time(),
+                                        meta=container.image)
+                if entry:
+                    await self.hub.broadcast("events", entry)
+            for container in deleted:
+                entry = self.state.feed("delete", container.id, time.time(),
+                                        name=container.name,
+                                        meta=container.image)
+                if entry:
+                    await self.hub.broadcast("events", entry)
+                await self.hub.broadcast("events", {
+                    "type": "container_delete",
+                    "container": self.state.container_payload(container),
+                })
+            for message in disconnects:
+                await self.hub.broadcast("traffic", message)
+
+    async def watch_podman_events(self):
+        async for event in self.podman.events():
+            if event.get("status") in ("start", "died", "remove"):
+                await self.sync_inventory()
+
+    async def tick(self):
+        for message in self.state.tick(time.time()):
+            await self.hub.broadcast("traffic", message)
+
+    async def ticker(self):
+        while True:
+            await asyncio.sleep(1)
+            await self.tick()
+
+    # --- mutations ---------------------------------------------------------
+
+    async def _seed_locked(self):
+        present = {c.name for c in self.state.containers.values()}
+        for core in CORE_STACK:
+            if core.name in present:
+                continue
+            await self.podman.delete(core.name)
+            created = await self.podman.create(
+                name=core.name, image=core.image, role=core.role,
+                memory_mb=core.memory_mb, command=core.command,
+                env=core.env, tmpfs=core.tmpfs)
+            await self.podman.start(created)
+        await self.sync_inventory()
+
+    def _next_name(self, base: str) -> str:
+        used = {c.name for c in self.state.containers.values()}
+        index = 1
+        while f"{base}-{index}" in used:
+            index += 1
+        return f"{base}-{index}"
+
+    async def spawn(self, template: str):
+        if template not in SPAWN_TEMPLATES:
+            raise ValueError(f"unknown template {template!r}")
+        async with self.lock:
+            if self.state.spawned() >= self.state.cap:
+                raise CapReached("container cap reached")
+            base, role, command = SPAWN_TEMPLATES[template]
+            name = self._next_name(base)
+            created = await self.podman.create(
+                name=name, image=APP_IMAGE, role=role,
+                memory_mb=WORKER_MB, command=command)
+            await self.podman.start(created)
+            container = await wait_for_container(self.podman, name)
+            if container is None:
+                raise PodmanError(f"{name} did not get an address")
+            await self.sync_inventory()
+            return container
+
+    async def destroy(self, container_id: str) -> bool:
+        async with self.lock:
+            container = self.state.containers.get(container_id)
+            if container is None or container.role == "internet":
+                return False
+            await self.podman.delete(container.id)
+            await self.sync_inventory()
+            return True
+
+    async def reset(self):
+        async with self.lock:
+            for container in list(self.state.containers.values()):
+                await self.podman.delete(container.id)
+            await self.sync_inventory()
+            await self._seed_locked()
+
+    # --- telemetry ---------------------------------------------------------
+
+    async def ingest(self, gadget: str, line: str):
+        line = line.strip()
+        if not line:
+            return
+        try:
+            payload = json.loads(line)
+        except ValueError:
+            return
+        if gadget == "top_tcp":
+            rows = payload if isinstance(payload, list) else []
+            for message in self.state.observe_top_tcp(rows, time.time()):
+                await self.hub.broadcast("traffic", message)
+            return
+
+        if gadget == "trace_tcp":
+            event = payload
+            ts = _ts(event)
+            kind = event.get("type")
+            messages = []
+            if kind == "connect":
+                feed, messages = self.state.observe_connect(event, ts)
+            elif kind == "accept":
+                feed = self.state.observe_accept(event, ts)
+            else:
+                feed = self.state.observe_close(event, ts)
+            if feed:
+                await self.hub.broadcast("events", feed)
+            for message in messages:
+                await self.hub.broadcast("traffic", message)
+            return
+
+        if gadget == "trace_open":
+            container_id = self.state.resolve(payload)
+            fname = payload.get("fname") or ""
+            if container_id and fname.startswith("/tmp/jobs/"):
+                await self._feed("openat", container_id, _ts(payload), fname)
+            return
+
+        if gadget == "trace_exec":
+            container_id = self.state.resolve(payload)
+            args = (payload.get("args") or "").replace("\u00a0", " ")
+            if container_id and args:
+                await self._feed("exec", container_id, _ts(payload),
+                                 args[:MAX_META])
+            return
+
+    async def _feed(self, category, container_id, ts, meta):
+        payload = self.state.feed(category, container_id, ts, meta=meta)
+        if payload:
+            await self.hub.broadcast("events", payload)
+
+    def events_snapshot(self) -> dict:
+        return {"type": "snapshot",
+                "containers": self.state.snapshot_containers(),
+                "events": list(self.state.history)}
+
+    def traffic_snapshot(self) -> dict:
+        return {"type": "snapshot", "links": self.state.links()}
+
+
+BACKEND = web.AppKey("backend", Backend)
+
+
+def _ts(event: dict) -> float:
+    raw = event.get("timestamp_raw")
+    return raw / 1e9 if raw else time.time()
+
+
+# --- HTTP handlers ----------------------------------------------------------
+
+async def index(request):
+    return web.Response(text=request.app[BACKEND].render(),
+                        content_type="text/html")
+
+
+async def _ws(request, channel, snapshot):
+    backend = request.app[BACKEND]
+    ws = web.WebSocketResponse(heartbeat=15.0)
+    await ws.prepare(request)
+    client = Client(ws)
+    backend.hub.add(channel, client)
+    await ws.send_json(snapshot(backend))
+    sender = asyncio.create_task(_send_loop(ws, client))
+    try:
+        async for message in ws:
+            if message.type in (WSMsgType.ERROR, WSMsgType.CLOSE):
+                break
+    finally:
+        sender.cancel()
+        backend.hub.discard(channel, client)
+    return ws
+
+
+async def _send_loop(ws, client):
+    while True:
+        message = await client.queue.get()
+        try:
+            await ws.send_json(message)
+        except (ConnectionResetError, RuntimeError):
+            return
+
+
+async def ws_events(request):
+    return await _ws(request, "events", lambda b: b.events_snapshot())
+
+
+async def ws_traffic(request):
+    return await _ws(request, "traffic", lambda b: b.traffic_snapshot())
+
+
+async def create_container(request):
+    backend = request.app[BACKEND]
+    template = "worker"
+    raw = await request.text()
+    if raw.strip():
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            return web.json_response({"error": "invalid json"}, status=400)
+        template = (body or {}).get("template", template)
+    try:
+        container = await backend.spawn(template)
+    except ValueError as exc:
+        return web.json_response({"error": str(exc)}, status=400)
+    except CapReached as exc:
+        return web.json_response({"error": str(exc)}, status=429)
+    except PodmanError as exc:
+        return web.json_response({"error": str(exc)}, status=500)
+    return web.json_response({
+        "id": container.id, "name": container.name, "ip": container.ip,
+        "image": container.image, "role": container.role,
+    }, status=201)
+
+
+async def delete_container(request):
+    backend = request.app[BACKEND]
+    if not await backend.destroy(request.match_info["cid"]):
+        return web.json_response({"error": "not found"}, status=404)
+    return web.Response(status=204)
+
+
+async def reset_demo(request):
+    await request.app[BACKEND].reset()
+    return web.json_response({"ok": True})
+
+
+def create_app(backend: Backend) -> web.Application:
+    app = web.Application()
+    app[BACKEND] = backend
+    app.router.add_get("/", index)
+    app.router.add_get("/events", ws_events)
+    app.router.add_get("/traffic", ws_traffic)
+    app.router.add_post("/container", create_container)
+    app.router.add_delete("/container/{cid}", delete_container)
+    app.router.add_post("/reset", reset_demo)
+    app.router.add_static("/static", backend.settings.frontend_dir)
+    return app
+
+
+async def serve(settings: Settings) -> int:
+    backend = Backend(settings)
+    await backend.start()
+    runner = web.AppRunner(create_app(backend), access_log=None)
+    await runner.setup()
+    await web.TCPSite(runner, settings.bind, settings.port).start()
+    tasks = [asyncio.create_task(backend.watch_podman_events()),
+             asyncio.create_task(backend.ticker())]
+    if settings.ig_enabled:
+        tasks.append(asyncio.create_task(backend.tracer.run()))
+    try:
+        done, _ = await asyncio.wait(tasks,
+                                     return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            if task.exception():
+                print(f"fatal: {task.exception()}", file=sys.stderr, flush=True)
+    finally:
+        for task in tasks:
+            task.cancel()
+        await runner.cleanup()
+        await backend.podman.close()
+    return 1  # crash-only: Podman restarts the visualizer container
+
+
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description="Podman & eBPF demo visualizer")
+    parser.add_argument("--lang", default="ja",
+                        help="secondary UI language (default: ja, 'none' to disable)")
+    args = parser.parse_args(argv)
+    return Settings(lang=args.lang)
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(serve(parse_args())))
