@@ -31,11 +31,11 @@
 ## Container Cards & Positioning (`topology.js`)
 
 - **In-place patching**: Cards are created, updated, and removed by `data-container-id`, preserving active drags and enter/exit transitions.
-- **Card content**: Status dot, container name, IP address, image name, and server-translated role label.
+- **Card content**: Status dot, container name, IP address, image name, and server-translated role label (`role_label`: primary + optional secondary span).
 - **Stable positioning**:
   - Core containers start in a deterministic left-to-right layout (`Internet` on the left, then `traffic-gen` -> `api-gateway` -> `valkey-queue` / `postgres-db` -> `image-worker-1`) clear of the bottom eBPF Sources bar.
   - Deleting a container leaves remaining cards in place and frees its slot.
-  - New containers are placed in the best non-overlapping open slot near their peers using measured post-render card bounds.
+  - New containers are placed in the best non-overlapping open slot near their peers using measured post-render card bounds. Peers by role: `worker` -> `valkey-queue`/`postgres-db`, `load-gen` -> `api-gateway`, `egress-client` -> the `Internet` card.
   - Users can drag any card freely (clamped above the eBPF Sources bar); dragged positions stay pinned, and window resizes clamp out-of-bounds cards into view.
 
 ## TCP Arrows & Packet Animation (`topology.js`)
@@ -54,5 +54,5 @@
 
 ## Feed & Reconnect (`feed.js`, `api.js`)
 
-- The feed prepends color-coded entries (probe, timestamp, `src -> dst`, metadata), caps DOM length, and supports Pause/Resume.
+- The feed prepends color-coded entries (server-translated probe label with a matching secondary span, timestamp, `src -> dst` when set, metadata text), caps DOM length, and supports Pause/Resume.
 - `api.js` reconnects both WebSockets with backoff, reflects connection state in the header badge, and rehydrates from each socket's initial `snapshot`.

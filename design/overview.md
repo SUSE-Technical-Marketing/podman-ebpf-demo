@@ -48,10 +48,13 @@ Visualizer (aiohttp + 4x ig run, --network=host --pid=host --cgroupns=host --pri
 ```text
 ├── backend/              # aiohttp server, Podman client, ig runners, state, locales/
 ├── frontend/             # SSR index.html, SUSE styles.css, CJK font, vanilla JS
-├── demo-app/             # Single SLE BCI Python image for custom demo roles
+├── demo-app/             # Role app for the demo containers + its Containerfile
 ├── deploy/               # start.sh, stop.sh, export-offline.sh
 ├── scripts/              # record-fixtures.sh
 ├── tests/                # Recorded fixtures, aiohttp integration tests, E2E smoke script
 ├── design/               # Current-state architecture & component design docs
-└── Containerfile         # Visualizer image (SLE BCI Python + ig + baked oci-store)
+│   └── reference-ui.html # Static mockup of the intended look (not shipped)
+├── Containerfile         # Visualizer image (SLE BCI Python + ig + baked oci-store)
+├── Makefile              # test / smoke / image builds / fixture recording
+└── requirements.txt      # aiohttp + test dependencies for bare-metal runs
 ```

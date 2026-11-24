@@ -1,0 +1,1 @@
+{"name":"ebpf-demo-rec","id":"e8cfac8595f4c81836d2a86214eb786ca16ba8c91551181177dd768953c5bd0d","driver":"bridge","network_interface":"podman1","created":"2026-11-24T14:04:49.219178192+01:00","subnets":[{"subnet":"10.89.0.0/24","gateway":"10.89.0.1"}],"ipv6_enabled":false,"internal":false,"dns_enabled":true,"ipam_options":{"driver":"host-local"}}

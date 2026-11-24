@@ -1,0 +1,3 @@
+time="2026-11-24T14:04:50+01:00" level=error msg="OCIConfig enricher: failed to get OCI config for container e31398d8b06b546f712d8eb627c724458213d2305cc3809d58f5f1942ce06079: reading config.json for pid /root/config.json: open /root/config.json: no such file or directory"
+time="2026-11-24T14:04:51+01:00" level=warning msg="gadget signature verification is disabled due to using corresponding option"
+time="2026-11-24T14:04:52+01:00" level=warning msg="gadget signature verification is disabled due to using corresponding option"

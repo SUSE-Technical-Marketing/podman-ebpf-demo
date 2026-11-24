@@ -11,7 +11,7 @@
 ### Visualizer (`Containerfile`)
 - Base: `registry.suse.com/bci/python:3.11` (or `3.12`), `x86_64`.
 - Installs `aiohttp` and copies `backend/` and `frontend/`.
-- Installs the `ig` (`linux-amd64`) binary and pre-pulls all 4 gadgets matching its version into `/var/lib/ig/oci-store`:
+- Installs the pinned `ig` v0.58.0 (`linux-amd64`) binary and pre-pulls all 4 gadgets at tag `v0.58.0` into `/var/lib/ig/oci-store` (the backend still derives the tag from `ig version` so bare-metal hosts with another ig work):
   - `ghcr.io/inspektor-gadget/gadget/trace_tcp:<ig-version>`
   - `ghcr.io/inspektor-gadget/gadget/top_tcp:<ig-version>`
   - `ghcr.io/inspektor-gadget/gadget/trace_open:<ig-version>`
@@ -43,7 +43,7 @@ Builds/pulls all 4 `x86_64` images using fully qualified references (`localhost/
 Favor integration tests over unit tests; no runtime mock mode is maintained.
 
 ### 1. Pre-Recorded Fixtures (`tests/fixtures/`)
-Real `ig` JSONL outputs (`trace_tcp`, `top_tcp`, `trace_open`, `trace_exec`) and Podman API responses (`podman_network.json`, `podman_containers_compat.json`, `podman_events.jsonl`) recorded via `scripts/record-fixtures.sh`.
+Real `ig` JSONL outputs (`trace_tcp`, `top_tcp`, `trace_open`, `trace_exec`) and Podman API responses (`podman_network.json`, `podman_containers_compat.json`, `podman_events.jsonl`, `proc_meminfo.txt`) recorded via `scripts/record-fixtures.sh`. The committed set was recorded with `ig` v0.56.0 against an ad-hoc `rec-server`/`rec-worker` pair; it is re-recorded at the pinned `ig` version against the real demo stack, including egress rows for the `Internet` card. Until then, egress coverage replays `top_tcp_egress_derived.jsonl`/`trace_tcp_egress_derived.jsonl`, derived from recorded rows by substituting an external address.
 
 ### 2. Backend Integration Tests (`tests/test_integration.py`)
 Runs the real `aiohttp` application against a fake Podman HTTP handler and replays `tests/fixtures/` through the real parsers and state machine:
@@ -52,5 +52,8 @@ Runs the real `aiohttp` application against a fake Podman HTTP handler and repla
 - `WS /traffic` delivers `connect`, `packet`, and TTL/delete `disconnect` across container and `"internet"` edges while dropping gateway/loopback traffic.
 - `POST /container` enforces the memory-derived container cap (`429`) and sets per-container memory limits; `DELETE /container/{id}` deletes core and spawned containers with `timeout=1&v=true` and returns `404` for non-demo containers and `wan-sink`; `POST /reset` restores the core stack cleanly under concurrent requests.
 
-### 3. Live End-to-End Smoke Test (`tests/smoke_e2e.sh`)
+### 3. Runner (`Makefile`)
+`make test` bootstraps `.venv` from `requirements.txt` and runs the integration tests, `make smoke` runs the live smoke test, `make demo-app`/`make visualizer` build the two images, `make record` wraps `scripts/record-fixtures.sh`, `make stop` tears the demo down.
+
+### 4. Live End-to-End Smoke Test (`tests/smoke_e2e.sh`)
 Runs offline on SLE 15 SP7 and Tumbleweed: executes `deploy/start.sh`, verifies live WebSocket telemetry (TCP + `openat` + `execve`), spawns a container, deletes `postgres-db` (verifying fast teardown and no leaked volumes), triggers `POST /reset`, and checks recovery.

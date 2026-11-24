@@ -45,7 +45,8 @@ UI:
 - text must support bilingual mode with English + local language (Asian
   languages **must** be supported)
 
-possible example UI in code.html (only to be taken as reference)
+possible example UI in design/reference-ui.html (only to be taken as
+reference, it uses a Tailwind CDN and is not shipped)
 
 deployed app:
 - something like: https://github.com/dockersamples/example-voting-app, but in python and with automatic traffic generation
