@@ -42,6 +42,8 @@ body {
   font-weight: 400;
 }
 
+.i18n-secondary { margin-left: 0.25em; }
+
 /* header */
 .site-header {
   display: flex;
@@ -66,9 +68,9 @@ body {
   letter-spacing: 0.2px;
 }
 
-.titles h1 .i18n-secondary { margin-left: 10px; font-size: 16px; color: var(--mint); }
+.titles h1 .i18n-secondary { margin-left: 8px; font-size: 16px; color: var(--mint); }
 .titles p { margin: 2px 0 0; font-size: 12px; color: var(--mint); }
-.titles p .i18n-secondary { margin-left: 8px; }
+.titles p .i18n-secondary { margin-left: 6px; }
 
 .header-status { display: flex; align-items: center; gap: 20px; font-size: 13px; }
 
@@ -143,6 +145,8 @@ body {
   pointer-events: none;
 }
 
+#ebpf { z-index: 3; }
+
 .ebpf-layer-dot { filter: drop-shadow(0 0 4px rgba(12, 50, 44, 0.25)); }
 
 /* cards */
@@ -176,8 +180,38 @@ body {
   pointer-events: none;
   transition: opacity 240ms ease-in, transform 280ms cubic-bezier(0.4, 0, 1, 1);
 }
-.card.internet { background: var(--pine); color: var(--white); border-color: var(--pine); }
-.card.internet .ip, .card.internet .image { color: var(--mint); }
+.card.internet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--pine);
+  color: var(--white);
+  border-color: var(--pine);
+}
+.card.internet .card-head { justify-content: center; gap: 10px; }
+.card.internet .dot,
+.card.internet .ip,
+.card.internet .image,
+.card.internet .role { display: none; }
+.card.internet .role-icon {
+  order: -1;
+  width: 22px;
+  height: 22px;
+  color: var(--mint);
+  opacity: 1;
+}
+.card.internet .name {
+  flex: 0 1 auto;
+  font-size: 14px;
+  white-space: normal;
+}
+.card.internet .name .i18n-secondary {
+  display: block;
+  margin-left: 0;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--mint);
+}
 
 .card-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
@@ -190,12 +224,23 @@ body {
 }
 
 .card .name {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   font-size: 13px;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.card .role-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: currentColor;
+  color: var(--pine);
+  opacity: 0.72;
 }
 
 .card .ip, .card .image {
@@ -215,8 +260,6 @@ body {
   text-transform: uppercase;
   color: var(--jungle);
 }
-
-.card.internet .role { color: var(--mint); }
 
 /* sources bar */
 .sources {
@@ -256,11 +299,13 @@ body {
   white-space: nowrap;
 }
 
+.source-badge .i18n-secondary { margin-left: 0; }
+
 .source-badge[data-category="openat"] { color: var(--jungle); }
-.source-badge[data-category="create"] { color: #1f7a4f; }
+.source-badge[data-category="create"] { color: var(--persimmon); }
 .source-badge[data-category="exec"] { color: var(--midnight); }
 .source-badge[data-category="tcp"] { color: var(--waterhole); }
-.source-badge[data-category="close"] { color: var(--persimmon); }
+.source-badge[data-category="close"] { color: #1f7a4f; }
 .source-badge[data-category="delete"] { color: #c2491a; }
 
 .source-badge.pulse { animation: badge-pulse 500ms ease; }
@@ -374,16 +419,16 @@ select {
 
 .feed-item[data-category="openat"] { border-left-color: var(--jungle); }
 .feed-item[data-category="exec"] { border-left-color: var(--midnight); }
-.feed-item[data-category="create"] { border-left-color: #1f7a4f; }
+.feed-item[data-category="create"] { border-left-color: var(--persimmon); }
 .feed-item[data-category="tcp"] { border-left-color: var(--waterhole); }
-.feed-item[data-category="close"] { border-left-color: var(--persimmon); }
+.feed-item[data-category="close"] { border-left-color: #1f7a4f; }
 .feed-item[data-category="delete"] { border-left-color: #c2491a; }
 
 .feed-item[data-category="openat"] .probe { color: var(--jungle); }
 .feed-item[data-category="exec"] .probe { color: var(--midnight); }
-.feed-item[data-category="create"] .probe { color: #1f7a4f; }
+.feed-item[data-category="create"] .probe { color: var(--persimmon); }
 .feed-item[data-category="tcp"] .probe { color: var(--waterhole); }
-.feed-item[data-category="close"] .probe { color: var(--persimmon); }
+.feed-item[data-category="close"] .probe { color: #1f7a4f; }
 .feed-item[data-category="delete"] .probe { color: #c2491a; }
 
 @keyframes pulse {

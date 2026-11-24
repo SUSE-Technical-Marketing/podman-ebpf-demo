@@ -12,12 +12,24 @@ const TOP_PAD = 24;
 const BOTTOM_INSET = 72; // keep cards clear of the sources bar
 const COLORS = {
   openat: "#30ba78",
-  create: "#1f7a4f",
+  create: "#fe7c3f",
   exec: "#192072",
   tcp: "#2453ff",
-  close: "#fe7c3f",
+  close: "#1f7a4f",
   delete: "#c2491a",
   link: "#30ba78",
+};
+// Role icons from Google Material Symbols Outlined (Apache License 2.0):
+// https://github.com/google/material-design-icons
+// Icons: public, bolt, alt_route, layers, database, settings (viewBox 0 -960 960 960).
+const ROLE_ICONS = {
+  internet: "M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm-40-82v-78q-33 0-56.5-23.5T360-320v-40L168-552q-3 18-5.5 36t-2.5 36q0 121 79.5 212T440-162Zm276-102q20-22 36-47.5t26.5-53q10.5-27.5 16-56.5t5.5-59q0-98-54.5-179T600-776v16q0 33-23.5 56.5T520-680h-80v80q0 17-11.5 28.5T400-560h-80v80h240q17 0 28.5 11.5T600-440v120h40q26 0 47 15.5t29 40.5Z",
+  "traffic-gen": "m422-232 207-248H469l29-227-185 267h139l-30 208ZM320-80l40-280H160l360-520h80l-40 320h240L400-80h-80Zm151-390Z",
+  "load-gen": "m422-232 207-248H469l29-227-185 267h139l-30 208ZM320-80l40-280H160l360-520h80l-40 320h240L400-80h-80Zm151-390Z",
+  "api-gateway": "M440-80v-200q0-56-17-83t-45-53l57-57q12 11 23 23.5t22 26.5q14-19 28.5-33.5T538-485q38-35 69-81t33-161l-63 63-57-56 160-160 160 160-56 56-64-63q-2 143-44 203.5T592-425q-32 29-52 56.5T520-280v200h-80ZM248-633q-4-20-5.5-44t-2.5-50l-64 63-56-56 160-160 160 160-57 56-63-62q0 21 2 39.5t4 34.5l-78 19Zm86 176q-20-21-38.5-49T263-575l77-19q10 27 23 46t28 34l-57 57Z",
+  queue: "M480-118 120-398l66-50 294 228 294-228 66 50-360 280Zm0-202L120-600l360-280 360 280-360 280Zm0-280Zm0 178 230-178-230-178-230 178 230 178Z",
+  database: "M480-120q-151 0-255.5-46.5T120-280v-400q0-66 105.5-113T480-840q149 0 254.5 47T840-680v400q0 67-104.5 113.5T480-120Zm0-479q89 0 179-25.5T760-679q-11-29-100.5-55T480-760q-91 0-178.5 25.5T200-679q14 30 101.5 55T480-599Zm0 199q42 0 81-4t74.5-11.5q35.5-7.5 67-18.5t57.5-25v-120q-26 14-57.5 25t-67 18.5Q600-528 561-524t-81 4q-42 0-82-4t-75.5-11.5Q287-543 256-554t-56-25v120q25 14 56 25t66.5 18.5Q358-408 398-404t82 4Zm0 200q46 0 93.5-7t87.5-18.5q40-11.5 67-26t32-29.5v-98q-26 14-57.5 25t-67 18.5Q600-328 561-324t-81 4q-42 0-82-4t-75.5-11.5Q287-343 256-354t-56-25v99q5 15 31.5 29t66.5 25.5q40 11.5 88 18.5t94 7Z",
+  worker: "m370-80-16-128q-13-5-24.5-12T307-235l-119 50L78-375l103-78q-1-7-1-13.5v-27q0-6.5 1-13.5L78-585l110-190 119 50q11-8 23-15t24-12l16-128h220l16 128q13 5 24.5 12t22.5 15l119-50 110 190-103 78q1 7 1 13.5v27q0 6.5-2 13.5l103 78-110 190-118-50q-11 8-23 15t-24 12L590-80H370Zm70-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z",
 };
 // Core cards fill the grid column-major, two rows preferred (3x2).
 const CORE_ORDER = [
@@ -63,6 +75,19 @@ const quadTangent = (p0, pc, p1, t) => {
 
 const linkKey = (m) => m.src + "|" + m.dst + "|" + m.port;
 
+function renderDual(el, label) {
+  el.replaceChildren();
+  el.append(document.createTextNode(label.primary || ""));
+  if (label.secondary) {
+    el.append(document.createTextNode(" "));
+    const secondary = document.createElement("span");
+    secondary.className = "i18n-secondary";
+    secondary.lang = label.lang;
+    secondary.textContent = label.secondary;
+    el.append(secondary);
+  }
+}
+
 export class Topology {
   constructor({ stage, cards, links, packets, ebpf, sources, onSelect }) {
     this.stage = stage;
@@ -91,11 +116,11 @@ export class Topology {
   defineMarkers() {
     const defs = svg("defs");
     const marker = svg("marker", {
-      id: "arrow", markerWidth: 9, markerHeight: 7,
-      refX: 7, refY: 3.5, orient: "auto", markerUnits: "strokeWidth",
+      id: "arrow", markerWidth: 8, markerHeight: 6,
+      refX: 6.5, refY: 3, orient: "auto", markerUnits: "strokeWidth",
     });
     marker.append(svg("polygon", {
-      points: "0 0, 9 3.5, 0 7", fill: COLORS.link,
+      points: "0 0, 8 3, 0 6", fill: COLORS.link, "fill-opacity": 0.5,
     }));
     defs.append(marker);
     this.linksSvg.append(defs);
@@ -145,7 +170,7 @@ export class Topology {
       return;
     }
     const el = this.buildCard(container);
-    const shouldAnimate = animate && !document.hidden;
+    const shouldAnimate = animate && container.role !== "internet" && !document.hidden;
     if (shouldAnimate) el.classList.add("entering");
     entry = {
       el, data: container, pos: null, dragging: false, drag: null,
@@ -191,7 +216,11 @@ export class Topology {
     dot.className = "dot";
     const name = document.createElement("h3");
     name.className = "name";
-    head.append(dot, name);
+    const icon = svg("svg", {
+      class: "role-icon", viewBox: "0 -960 960 960", "aria-hidden": "true",
+    });
+    icon.append(svg("path"));
+    head.append(dot, name, icon);
 
     const ip = document.createElement("p");
     ip.className = "ip";
@@ -208,21 +237,33 @@ export class Topology {
   paintCard(entry, container) {
     const el = entry.el;
     entry.data = container;
-    el.querySelector(".name").textContent = container.name;
-    el.querySelector(".ip").textContent = container.ip || "";
-    el.querySelector(".image").textContent = container.image || "";
-    const role = el.querySelector(".role");
-    role.replaceChildren();
+    const isInternet = container.role === "internet";
     const label = container.role_label || { primary: container.role };
-    role.append(document.createTextNode(label.primary));
-    if (label.secondary) {
-      const secondary = document.createElement("span");
-      secondary.className = "i18n-secondary";
-      secondary.lang = label.lang;
-      secondary.textContent = " " + label.secondary;
-      role.append(secondary);
+    const nameEl = el.querySelector(".name");
+    const ipEl = el.querySelector(".ip");
+    const imageEl = el.querySelector(".image");
+    const roleEl = el.querySelector(".role");
+    const icon = el.querySelector(".role-icon");
+    const iconPath = ROLE_ICONS[container.role];
+    if (iconPath) {
+      icon.style.display = "";
+      icon.firstChild.setAttribute("d", iconPath);
+    } else {
+      icon.style.display = "none";
     }
-    el.classList.toggle("internet", container.role === "internet");
+    if (isInternet) {
+      renderDual(nameEl, label);
+      ipEl.textContent = "";
+      imageEl.textContent = "";
+      roleEl.replaceChildren();
+    } else {
+      nameEl.textContent = container.name;
+      ipEl.textContent = container.ip || "";
+      imageEl.textContent = container.image || "";
+      renderDual(roleEl, label);
+    }
+    el.dataset.role = container.role;
+    el.classList.toggle("internet", isInternet);
   }
 
   remove(id, { animate = false } = {}) {
@@ -254,7 +295,7 @@ export class Topology {
     });
 
     const el = entry.el;
-    if (entry.entering || !animate || document.hidden) {
+    if (isInternet || entry.entering || !animate || document.hidden) {
       el.remove();
       return;
     }
@@ -275,7 +316,11 @@ export class Topology {
   }
 
   count() {
-    return this.entries.size;
+    let total = 0;
+    for (const entry of this.entries.values()) {
+      if (entry.data.role !== "internet") total += 1;
+    }
+    return total;
   }
 
   reconcile(containers) {
@@ -496,7 +541,7 @@ export class Topology {
       };
       el.classList.add("dragging");
       el.setPointerCapture(event.pointerId);
-      this.select(entry.data.id);
+      this.select(entry.data.role === "internet" ? null : entry.data.id);
     });
     el.addEventListener("pointermove", (event) => {
       if (!entry.dragging) return;
@@ -541,7 +586,7 @@ export class Topology {
         class: "link",
         opacity: 0,
         stroke: COLORS.link,
-        "stroke-width": 2,
+        "stroke-width": 1.5,
         fill: "none",
         "marker-end": "url(#arrow)",
       });
@@ -686,7 +731,7 @@ export class Topology {
         link.el.setAttribute("opacity", 0);
         continue;
       }
-      link.el.setAttribute("opacity", 1);
+      link.el.setAttribute("opacity", 0.45);
       link.el.setAttribute(
         "d", "M " + path.pa.x + " " + path.pa.y +
         " Q " + path.pc.x + " " + path.pc.y +
@@ -706,12 +751,13 @@ export class Topology {
     }
     if (this.paused || document.hidden || this.dots.length > MAX_DOTS) return;
     const bytes = Math.max(1, message.bytes || 1);
-    const count = Math.min(4, Math.max(1, Math.ceil(Math.log10(bytes + 10))));
-    const radius = Math.min(7, 2.5 + Math.log10(bytes + 1) * 0.9);
+    const count = bytes >= 1024 ? 2 : 1;
+    const radius = Math.min(4.5, 2.2 + Math.log10(bytes + 1) * 0.55);
     const start = performance.now();
     for (let index = 0; index < count; index += 1) {
       const dot = svg("circle", {
-        r: radius, fill: COLORS.link, stroke: "#0c322c", "stroke-width": 1,
+        r: radius, fill: COLORS.link, "fill-opacity": 0.72,
+        stroke: "#ffffff", "stroke-width": 0.75,
         cx: -20, cy: -20,
       });
       this.packetsSvg.append(dot);
@@ -881,16 +927,16 @@ export class Topology {
       id: gradientId, gradientUnits: "userSpaceOnUse",
     });
     gradient.append(svg("stop", { offset: "0", "stop-color": color,
-                                  "stop-opacity": 0.78 }));
+                                  "stop-opacity": 0.86 }));
     gradient.append(svg("stop", { offset: "0.45", "stop-color": color,
-                                  "stop-opacity": 0.32 }));
+                                  "stop-opacity": 0.38 }));
     gradient.append(svg("stop", { offset: "1", "stop-color": color,
                                   "stop-opacity": 0 }));
     const defs = svg("defs");
     defs.append(gradient);
     const tail = svg("polygon", { fill: "url(#" + gradientId + ")" });
     const head = svg("circle", {
-      r: 6, fill: color, stroke: "#ffffff", "stroke-width": 1.5,
+      r: 6.5, fill: color, stroke: "#ffffff", "stroke-width": 1.5,
       cx: from.x, cy: from.y,
     });
     const group = svg("g", { class: "ebpf-layer-dot" });
@@ -948,7 +994,7 @@ export class Topology {
       const tan = quadTangent(from, control, to, u);
       const nx = -tan.y;
       const ny = tan.x;
-      const halfW = 5 * Math.pow(1 - s, 1.35);
+      const halfW = 5.5 * Math.pow(1 - s, 1.3);
       left.push((p.x + nx * halfW) + "," + (p.y + ny * halfW));
       right.push((p.x - nx * halfW) + "," + (p.y - ny * halfW));
     }
