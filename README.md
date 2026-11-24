@@ -62,6 +62,34 @@ deployed app:
 - browser displaying the UI is out of scope
 
 
+## Running
+
+The demo needs rootful Podman with the `netavark` network backend, a kernel with
+BTF and `podman.socket` enabled.
+
+```sh
+podman load -i ebpf-demo-offline.tar   # offline booth machine
+sudo deploy/start.sh                   # http://127.0.0.1:8080/
+sudo deploy/stop.sh
+```
+
+`sudo LANG_CODE=ja deploy/start.sh` selects the secondary language
+(`sudo LANG_CODE=none deploy/start.sh` disables it; available locales live in
+`backend/locales/`). On bare metal install `ig` v0.58.0 and `aiohttp`, then
+run `sudo python3 -m backend.app --lang ja`.
+
+Building images and the offline archive:
+
+```sh
+make demo-app visualizer
+deploy/export-offline.sh
+```
+
+Tests: `make test` runs the fixture-driven integration suite without root;
+`make smoke` drives a live demo.
+
+If `firewalld` is reloaded while containers run, run `podman network reload --all`.
+
 ## Color Scheme
 
 Follow the SUSE branding guide: https://brand.suse.com/design-language#color

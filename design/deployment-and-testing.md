@@ -10,7 +10,7 @@
 
 ### Visualizer (`Containerfile`)
 - Base: `registry.suse.com/bci/python:3.11` (or `3.12`), `x86_64`.
-- Installs `aiohttp` and copies `backend/` and `frontend/`.
+- Installs pinned `aiohttp` and copies `backend/` and `frontend/`.
 - Installs the pinned `ig` v0.58.0 (`linux-amd64`) binary and pre-pulls all 4 gadgets at tag `v0.58.0` into `/var/lib/ig/oci-store` (the backend still derives the tag from `ig version` so bare-metal hosts with another ig work):
   - `ghcr.io/inspektor-gadget/gadget/trace_tcp:<ig-version>`
   - `ghcr.io/inspektor-gadget/gadget/top_tcp:<ig-version>`
@@ -26,11 +26,12 @@ Builds/pulls all 4 `x86_64` images using fully qualified references (`localhost/
 - **`deploy/start.sh`**:
   1. Checks root, active `podman.socket`, and `NetworkBackend == netavark` (fails fast with instructions if not; never resets Podman).
   2. Creates the `ebpf-demo` bridge network if missing.
-  3. Starts the visualizer container:
+  3. Starts the visualizer container. The host root is mounted for host `/proc` reads, and `/run/podman` is mounted as a directory so `/run/podman/podman.sock` stays valid across `podman.socket` restarts:
      ```sh
      podman run -d --replace --restart=always --name ebpf-demo-visualizer \
        --privileged --pid=host --cgroupns=host --network=host \
-       -e HOST_ROOT=/host -v /:/host --pull=never \
+       -e HOST_ROOT=/host -v /:/host \
+       -v /run/podman:/run/podman --pull=never \
        localhost/ebpf-demo-visualizer:latest --lang ja
      ```
   4. The backend automatically seeds the core demo containers on `ebpf-demo` with `--pull=never`.
@@ -43,7 +44,7 @@ Builds/pulls all 4 `x86_64` images using fully qualified references (`localhost/
 Favor integration tests over unit tests; no runtime mock mode is maintained.
 
 ### 1. Pre-Recorded Fixtures (`tests/fixtures/`)
-Real `ig` JSONL outputs (`trace_tcp`, `top_tcp`, `trace_open`, `trace_exec`) and Podman API responses (`podman_network.json`, `podman_containers_compat.json`, `podman_events.jsonl`, `proc_meminfo.txt`) recorded via `scripts/record-fixtures.sh`. The committed set was recorded with `ig` v0.56.0 against an ad-hoc `rec-server`/`rec-worker` pair; it is re-recorded at the pinned `ig` version against the real demo stack, including egress rows for the `Internet` card. Until then, egress coverage replays `top_tcp_egress_derived.jsonl`/`trace_tcp_egress_derived.jsonl`, derived from recorded rows by substituting an external address.
+Real `ig` JSONL outputs (`trace_tcp`, `top_tcp`, `trace_open`, `trace_exec`) and Podman API responses (`podman_network.json`, `podman_containers_compat.json`, `podman_events.jsonl`, `proc_meminfo.txt`) recorded via `scripts/record-fixtures.sh`, plus `top_tcp_egress_derived.jsonl`/`trace_tcp_egress_derived.jsonl` for external egress coverage.
 
 ### 2. Backend Integration Tests (`tests/test_integration.py`)
 Runs the real `aiohttp` application against a fake Podman HTTP handler served on a Unix socket, with `ig` spawning disabled and the feed throttle off, and replays `tests/fixtures/` through the real parsers and state machine:
