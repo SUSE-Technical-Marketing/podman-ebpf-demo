@@ -1,0 +1,12 @@
+# Single image for all demo roles, dispatched by CLI role argument.
+FROM registry.suse.com/bci/python:3.11
+
+# sha256sum drives the execve() events the visualizer shows.
+RUN set -exo pipefail; \
+    zypper -n install --no-recommends coreutils; \
+    zypper clean -a; \
+    pip install --no-cache-dir redis==8.2.0 pg8000==1.31.6
+
+COPY app.py /app/app.py
+WORKDIR /app
+CMD ["python3", "/app/app.py", "worker"]
