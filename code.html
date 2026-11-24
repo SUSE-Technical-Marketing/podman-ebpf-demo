@@ -1,1043 +1,1258 @@
 <!DOCTYPE html><html lang="en"><head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SUSE Booth — Open Source Summit Japan | eBPF Container Topology</title>
-  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
-globalThis.tailwind = globalThis.tailwind || {};
-globalThis.tailwind.config = {
-  darkMode: 'class',
-  theme: {
-    extend: {
-      colors: {
-        'pine-green': '#0C322C',
-        'jungle-green': '#30BA78',
-        'mint': '#90EBCD',
-        'persimmon': '#FE7C3F',
-        'light-primary': '#001C18',
-        'light-on-primary': '#FFFFFF',
-        'light-primary-container': '#0C322C',
-        'light-on-primary-container': '#769B93',
-        'light-secondary': '#006D41',
-        'light-on-secondary': '#FFFFFF',
-        'light-secondary-container': '#7AFBB2',
-        'light-on-secondary-container': '#007345',
-        'light-tertiary': '#2B1008',
-        'light-on-tertiary': '#FFFFFF',
-        'light-tertiary-container': '#44241A',
-        'light-on-tertiary-container': '#B8897B',
-        'light-error': '#BA1A1A',
-        'light-on-error': '#FFFFFF',
-        'light-error-container': '#FFDAD6',
-        'light-on-error-container': '#93000A',
-        'light-background': '#EDFDF7',
-        'light-on-background': '#111E1B',
-        'light-surface': '#F7FEFB',
-        'light-surface-dim': '#CEDDD8',
-        'light-surface-bright': '#FFFFFF',
-        'light-surface-container-lowest': '#FFFFFF',
-        'light-surface-container-low': '#E8F7F1',
-        'light-surface-container': '#E2F1EC',
-        'light-surface-container-high': '#DCECE6',
-        'light-surface-container-highest': '#D7E6E0',
-        'light-on-surface': '#111E1B',
-        'light-surface-variant': '#DDE4E1',
-        'light-on-surface-variant': '#414846',
-        'light-outline': '#717976',
-        'light-outline-variant': '#C1C8C5',
-        'light-inverse-surface': '#263330',
-        'light-inverse-on-surface': '#E5F4EF',
-        'light-inverse-primary': '#A8CEC5',
-        'light-shadow': '#000000',
-        'light-scrim': '#000000',
-        'dark-primary': '#A8CEC5',
-        'dark-on-primary': '#113630',
-        'dark-primary-container': '#0C322C',
-        'dark-on-primary-container': '#769B93',
-        'dark-secondary': '#5BDE98',
-        'dark-on-secondary': '#00391F',
-        'dark-secondary-container': '#02A666',
-        'dark-on-secondary-container': '#00311B',
-        'dark-tertiary': '#EFBBAB',
-        'dark-on-tertiary': '#49281E',
-        'dark-tertiary-container': '#44241A',
-        'dark-on-tertiary-container': '#B8897B',
-        'dark-error': '#FFB4AB',
-        'dark-on-error': '#690005',
-        'dark-error-container': '#93000A',
-        'dark-on-error-container': '#FFDAD6',
-        'dark-background': '#091613',
-        'dark-on-background': '#D7E6E0',
-        'dark-surface': '#091613',
-        'dark-surface-dim': '#091613',
-        'dark-surface-bright': '#2E3C38',
-        'dark-surface-container-lowest': '#04100E',
-        'dark-surface-container-low': '#111E1B',
-        'dark-surface-container': '#15221F',
-        'dark-surface-container-high': '#1F2D29',
-        'dark-surface-container-highest': '#2A3734',
-        'dark-on-surface': '#D7E6E0',
-        'dark-surface-variant': '#414846',
-        'dark-on-surface-variant': '#C1C8C5',
-        'dark-outline': '#8B9290',
-        'dark-outline-variant': '#414846',
-        'dark-inverse-surface': '#D7E6E0',
-        'dark-inverse-on-surface': '#263330',
-        'dark-inverse-primary': '#42655E',
-        'dark-shadow': '#000000',
-        'dark-scrim': '#000000',
-      },
-      borderRadius: {
-        'sm': '0px',
-        'DEFAULT': '0px',
-        'md': '0px',
-        'lg': '0px',
-        'full': '9999px',
-      },
-      spacing: {
-        'gutter-xs': '4px',
-        'gutter-sm': '8px',
-        'gutter-md': '16px',
-        'gutter-lg': '24px',
-        'gutter-xl': '32px',
-        'section': '48px',
-        'page-margin': '24px',
-      },
-      fontFamily: {
-        'display': ['"Wix Madefor Display"', 'sans-serif'],
-        'headline': ['"Wix Madefor Display"', 'sans-serif'],
-        'title': ['"Instrument Sans"', 'sans-serif'],
-        'body': ['"Instrument Sans"', 'sans-serif'],
-        'label': ['"Instrument Sans"', 'sans-serif'],
-        'mono': ['"Source Code Pro"', 'monospace'],
-      },
-      fontSize: {
-        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
-        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
-        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
-        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
-        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
-        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
-        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
-        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
-        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
-        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
-        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
-      },
-      transitionDuration: {
-        'state-change': '120ms',
-        'surface-enter': '200ms',
-        'surface-exit': '150ms',
-      },
-      transitionDelay: {
-        'state-change': '0ms',
-        'surface-enter': '0ms',
-        'surface-exit': '0ms',
-      },
-      transitionTimingFunction: {
-        'state-change': 'ease-out',
-        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
-        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
-      },
-    },
-  },
-};
-if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
-</script>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@400;500;600&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
-  <style>
-    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
-      display: inline-block;
-      width: 1em;
-      height: 1em;
-      line-height: 1 !important;
-      box-sizing: content-box;
-      overflow: hidden;
-      white-space: nowrap;
-      direction: ltr;
-      vertical-align: middle;
-    }
-    @keyframes tcpFlow {
-      to {
-        stroke-dashoffset: -24;
-      }
-    }
-    .tcp-line-active {
-      stroke-dasharray: 6 6;
-      animation: tcpFlow 1.2s linear infinite;
-    }
-    @keyframes containerEnter {
-      from {
-        opacity: 0;
-        transform: scale(0.92) translateY(8px);
-      }
-      to {
-        opacity: 1;
-        transform: scale(1) translateY(0);
-      }
-    }
-    @keyframes containerExit {
-      from {
-        opacity: 1;
-        transform: scale(1) translateY(0);
-      }
-      to {
-        opacity: 0;
-        transform: scale(0.9) translateY(-6px);
-      }
-    }
-    .container-enter {
-      animation: containerEnter 200ms cubic-bezier(0.2, 0, 0, 1) forwards;
-    }
-    .container-exit {
-      animation: containerExit 180ms cubic-bezier(0.3, 0, 1, 1) forwards;
-      pointer-events: none;
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SUSE Booth — Open Source Summit Japan | eBPF Container Topology</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+     globalThis.tailwind = globalThis.tailwind || {};
+     globalThis.tailwind.config = {
+         darkMode: 'class',
+         theme: {
+             extend: {
+                 colors: {
+                     'pine-green': '#0C322C',
+                     'jungle-green': '#30BA78',
+                     'mint': '#90EBCD',
+                     'persimmon': '#FE7C3F',
+                     'light-primary': '#001C18',
+                     'light-on-primary': '#FFFFFF',
+                     'light-primary-container': '#0C322C',
+                     'light-on-primary-container': '#769B93',
+                     'light-secondary': '#006D41',
+                     'light-on-secondary': '#FFFFFF',
+                     'light-secondary-container': '#7AFBB2',
+                     'light-on-secondary-container': '#007345',
+                     'light-tertiary': '#2B1008',
+                     'light-on-tertiary': '#FFFFFF',
+                     'light-tertiary-container': '#44241A',
+                     'light-on-tertiary-container': '#B8897B',
+                     'light-error': '#BA1A1A',
+                     'light-on-error': '#FFFFFF',
+                     'light-error-container': '#FFDAD6',
+                     'light-on-error-container': '#93000A',
+                     'light-background': '#EDFDF7',
+                     'light-on-background': '#111E1B',
+                     'light-surface': '#F7FEFB',
+                     'light-surface-dim': '#CEDDD8',
+                     'light-surface-bright': '#FFFFFF',
+                     'light-surface-container-lowest': '#FFFFFF',
+                     'light-surface-container-low': '#E8F7F1',
+                     'light-surface-container': '#E2F1EC',
+                     'light-surface-container-high': '#DCECE6',
+                     'light-surface-container-highest': '#D7E6E0',
+                     'light-on-surface': '#111E1B',
+                     'light-surface-variant': '#DDE4E1',
+                     'light-on-surface-variant': '#414846',
+                     'light-outline': '#717976',
+                     'light-outline-variant': '#C1C8C5',
+                     'light-inverse-surface': '#263330',
+                     'light-inverse-on-surface': '#E5F4EF',
+                     'light-inverse-primary': '#A8CEC5',
+                     'light-shadow': '#000000',
+                     'light-scrim': '#000000',
+                     'dark-primary': '#A8CEC5',
+                     'dark-on-primary': '#113630',
+                     'dark-primary-container': '#0C322C',
+                     'dark-on-primary-container': '#769B93',
+                     'dark-secondary': '#5BDE98',
+                     'dark-on-secondary': '#00391F',
+                     'dark-secondary-container': '#02A666',
+                     'dark-on-secondary-container': '#00311B',
+                     'dark-tertiary': '#EFBBAB',
+                     'dark-on-tertiary': '#49281E',
+                     'dark-tertiary-container': '#44241A',
+                     'dark-on-tertiary-container': '#B8897B',
+                     'dark-error': '#FFB4AB',
+                     'dark-on-error': '#690005',
+                     'dark-error-container': '#93000A',
+                     'dark-on-error-container': '#FFDAD6',
+                     'dark-background': '#091613',
+                     'dark-on-background': '#D7E6E0',
+                     'dark-surface': '#091613',
+                     'dark-surface-dim': '#091613',
+                     'dark-surface-bright': '#2E3C38',
+                     'dark-surface-container-lowest': '#04100E',
+                     'dark-surface-container-low': '#111E1B',
+                     'dark-surface-container': '#15221F',
+                     'dark-surface-container-high': '#1F2D29',
+                     'dark-surface-container-highest': '#2A3734',
+                     'dark-on-surface': '#D7E6E0',
+                     'dark-surface-variant': '#414846',
+                     'dark-on-surface-variant': '#C1C8C5',
+                     'dark-outline': '#8B9290',
+                     'dark-outline-variant': '#414846',
+                     'dark-inverse-surface': '#D7E6E0',
+                     'dark-inverse-on-surface': '#263330',
+                     'dark-inverse-primary': '#42655E',
+                     'dark-shadow': '#000000',
+                     'dark-scrim': '#000000',
+                 },
+                 borderRadius: {
+                     'sm': '0px',
+                     'DEFAULT': '0px',
+                     'md': '0px',
+                     'lg': '0px',
+                     'full': '9999px',
+                 },
+                 spacing: {
+                     'gutter-xs': '4px',
+                     'gutter-sm': '8px',
+                     'gutter-md': '16px',
+                     'gutter-lg': '24px',
+                     'gutter-xl': '32px',
+                     'section': '48px',
+                     'page-margin': '24px',
+                 },
+                 fontFamily: {
+                     'display': ['"Wix Madefor Display"', 'sans-serif'],
+                     'headline': ['"Wix Madefor Display"', 'sans-serif'],
+                     'title': ['"Instrument Sans"', 'sans-serif'],
+                     'body': ['"Instrument Sans"', 'sans-serif'],
+                     'label': ['"Instrument Sans"', 'sans-serif'],
+                     'mono': ['"Source Code Pro"', 'monospace'],
+                 },
+                 fontSize: {
+                     'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+                     'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+                     'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+                     'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+                     'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+                     'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+                     'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+                     'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+                     'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+                     'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+                     'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+                 },
+                 transitionDuration: {
+                     'state-change': '120ms',
+                     'surface-enter': '200ms',
+                     'surface-exit': '150ms',
+                 },
+                 transitionDelay: {
+                     'state-change': '0ms',
+                     'surface-enter': '0ms',
+                     'surface-exit': '0ms',
+                 },
+                 transitionTimingFunction: {
+                     'state-change': 'ease-out',
+                     'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+                     'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+                 },
+             },
+         },
+     };
+     if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@400;500;600&amp;family=Wix+Madefor+Display:wght@600;700&amp;display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+    <style>
+     .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+         display: inline-block;
+         width: 1em;
+         height: 1em;
+         line-height: 1 !important;
+         box-sizing: content-box;
+         overflow: hidden;
+         white-space: nowrap;
+         direction: ltr;
+         vertical-align: middle;
+     }
+     @keyframes tcpFlow {
+         to {
+             stroke-dashoffset: -24;
+         }
+     }
+     .tcp-line-active {
+         stroke-dasharray: 6 6;
+         animation: tcpFlow 1.2s linear infinite;
+     }
+     @keyframes containerEnter {
+         from {
+             opacity: 0;
+             transform: scale(0.92) translateY(8px);
+         }
+         to {
+             opacity: 1;
+             transform: scale(1) translateY(0);
+         }
+     }
+     @keyframes containerExit {
+         from {
+             opacity: 1;
+             transform: scale(1) translateY(0);
+         }
+         to {
+             opacity: 0;
+             transform: scale(0.9) translateY(-6px);
+         }
+     }
+     .container-enter {
+         animation: containerEnter 200ms cubic-bezier(0.2, 0, 0, 1) forwards;
+     }
+     .container-exit {
+         animation: containerExit 180ms cubic-bezier(0.3, 0, 1, 1) forwards;
+         pointer-events: none;
+     }
+     @keyframes bucketPulse {
+         0% {
+             box-shadow: 0 0 0 0 rgba(48, 186, 120, 0.45);
+         }
+         100% {
+             box-shadow: 0 0 0 8px rgba(48, 186, 120, 0);
+         }
+     }
+     .bucket-active {
+         animation: bucketPulse 360ms ease-out;
+     }
+    </style>
 </head>
 <body class="bg-light-surface text-light-on-surface font-body antialiased">
-  <div class="min-h-[1024px] flex flex-col bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="min-h-[1024px] flex flex-col bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
 
-    <!-- Top SUSE Branded Header -->
-    <header class="sticky top-0 z-30 bg-pine-green text-light-on-primary border-b border-light-primary px-gutter-lg py-gutter-md">
-      <div class="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div class="flex items-center gap-gutter-md">
-          <!-- SUSE Brand Logo -->
-          <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgNDgiIGZpbGw9Im5vbmUiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iU1VTRSBMb2dvIj4KICA8IS0tIFNVU0UgQ2hhbWVsZW9uIE1hcmsgaW4gSnVuZ2xlIEdyZWVuICgjMzBCQTc4KSAtLT4KICA8ZyBmaWxsPSIjMzBCQTc4Ij4KICAgIDwhLS0gSGVhZCAmIEJvZHkgLS0+CiAgICA8cGF0aCBkPSJNMTAuNSAyMy41YzIuMi01LjQgNy44LTkuOCAxNC41LTExLjIgMS44LS40IDMuNi0uNSA1LjQtLjRsLTEuOSA0LjggMy42LTQuNWMyLjEuMyA0LjEuOSA1LjkgMS43bC0yLjMgNS4xIDQuMS00LjJjMS44IDEgMy40IDIuMiA0LjggMy43bC0yLjUgNC44IDMuOS0zLjJjMi41IDMuMSA0IDcgNCAxMS4yIDAgNy43LTUuOCAxMy43LTEzLjIgMTMuNy01LjYgMC0xMC4xLTMuOS0xMC4xLTguOSAwLTMuOSAyLjctNi45IDYuMy02LjkgMi44IDAgNC45IDIgNC45IDQuNSAwIDItMS41IDMuNS0zLjQgMy41LTEuNCAwLTIuNS0xLTIuNS0yLjMgMC0xIC43LTEuOCAxLjctMS44LjYgMCAxLjEuNCAxLjIgMSAuOC0uMyAxLjItMSAxLjItMS44IDAtMS40LTEuMi0yLjUtMi44LTIuNS0yLjMgMC00LjEgMS45LTQuMSA0LjUgMCAzLjYgMy4xIDYuNCA3LjEgNi40IDUuMyAwIDkuNC00LjIgOS40LTkuOCAwLTMuOC0xLjgtNy4xLTQuOC05LjEtMS45IDEuMy00LjEgMi02LjUgMi0yLjUgMC00LjgtLjctNi44LTEuOWwtMi4xIDUuNmMtLjQgMS0xLjQgMS43LTIuNSAxLjdoLTQuNGMtMSAwLTEuNy0uOC0xLjUtMS43LjItLjkgMS0xLjUgMi0xLjVoMi40bDEuNS00LjFjLTIuNi0uNy01LjEtLjUtNy40LjVsLTEuNiA0LjRjLS4zLjktMS4yIDEuNS0yLjIgMS41SDEyYy0xIDAtMS43LS44LTEuNS0xLjcuMi0uOSAxLTEuNSAyLTEuNWgyLjFsMS4yLTMuM2MtMi42LS4xLTQuOS0xLTYuMS0yLjUtLjYtLjgtLjYtMS45LS4yLTIuN3oiLz4KICAgIDwhLS0gR2VvbWV0cmljIEV5ZSAtLT4KICAgIDxjaXJjbGUgY3g9IjE3LjUiIGN5PSIxOS41IiByPSIyLjYiIGZpbGw9IiMwQzMyMkMiLz4KICAgIDxjaXJjbGUgY3g9IjE3LjUiIGN5PSIxOS41IiByPSIxLjIiIGZpbGw9IiMzMEJBNzgiLz4KICA8L2c+CiAgPCEtLSBTVVNFIFdvcmRtYXJrIC0tPgogIDx0ZXh0IHg9IjYyIiB5PSIzNCIgZmlsbD0iI0ZGRkZGRiIgZm9udC1mYW1pbHk9IidXaXggTWFkZWZvciBEaXNwbGF5JywgJ0luc3RydW1lbnQgU2FucycsIEFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjI4IiBmb250LXdlaWdodD0iNzAwIiBsZXR0ZXItc3BhY2luZz0iMi41Ij5TVVNFPC90ZXh0Pgo8L3N2Zz4K" alt="SUSE Logo" class="h-9 w-auto shrink-0">
-          <div class="flex flex-col">
-            <div class="flex items-center gap-gutter-sm">
-              <h1 class="font-headline text-headline-md text-light-on-primary" data-design-text-token="headline-md">SUSE  · Container &amp; eBPF Monitor</h1>
-              
-            </div>
-            <p class="font-body text-body-sm text-mint" data-design-text-token="body-sm">Live kernel-level TCP observability powered by eBPF</p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-gutter-lg">
-          <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded bg-light-primary">
-            <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Active eBPF stream" class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green"></span>
-            <span class="font-label text-label-sm text-light-on-primary" data-design-text-token="label-sm">eBPF Probe Active</span>
-          </div>
-
-          <div class="flex items-center gap-gutter-md">
-            <div class="flex items-center gap-gutter-xs">
-              <span class="font-body text-body-sm text-mint" data-design-text-token="body-sm">Containers</span>
-              <span id="container-count-badge" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded bg-jungle-green text-pine-green font-label text-label-sm tabular-nums">
-                <span data-design-text-token="label-sm">6</span>
-              </span>
-            </div>
-            
-          </div>
-        </div>
-      </div>
-    </header>
-
-    <!-- Main Split Workspace: Topology (Left) + eBPF Event Feed (Right) -->
-    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12">
-
-      <!-- Left Column: Container Topology Canvas + Bottom Action Bar -->
-      <section class="lg:col-span-8 flex flex-col justify-between bg-light-surface border-b lg:border-b-0 lg:border-r border-light-outline-variant">
-        <div class="p-gutter-lg flex-1 flex flex-col gap-gutter-md">
-          <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
-            <div>
-              <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Cluster Container Topology</h2>
-              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Drag containers to rearrange. Click to select. Green arrows indicate active TCP connections traced via eBPF.</p>
-            </div>
-            <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant">
-              <span class="inline-block w-3 h-0.5 bg-jungle-green" aria-hidden="true"></span>
-              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Active TCP Flow</span>
-            </div>
-          </div>
-
-          <!-- Topology Stage with SVG TCP Arrows + Draggable Container Cards -->
-          <div id="topology-stage" class="relative flex-1 min-h-96 rounded-md bg-light-surface-container-low border border-light-outline-variant overflow-hidden">
-            <!-- SVG Layer for TCP Connections -->
-            <svg id="tcp-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10" aria-hidden="true" viewBox="0 0 804.6666870117188 799.3333740234375"><defs><marker id="tcp-arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0C322C"></polygon></marker></defs><path id="tcp-path-0" d="M 201.66666793823242 252.91968385834198 Q 233.1666774749756 252.6666717529297 240.66668701171875 252.60643071708841" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-0"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-0"></mpath></animateMotion></circle><path id="tcp-path-1" d="M 515.6666870117188 252.113236622171 Q 370.6666774749756 252.6666717529297 201.66666793823242 253.31170993378916" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-1"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-1"></mpath></animateMotion></circle><path id="tcp-path-2" d="M 474.66668701171875 251.6666717529297 Q 495.16668701171875 251.6666717529297 515.6666870117188 251.6666717529297" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-2"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-2"></mpath></animateMotion></circle><path id="tcp-path-3" d="M 632.6666870117188 185.6666717529297 Q 632.6666870117188 174.6666717529297 632.6666870117188 163.6666717529297" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-3"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-3"></mpath></animateMotion></circle><path id="tcp-path-4" d="M 632.6666870117188 317.6666717529297 Q 632.6666870117188 328.6666717529297 632.6666870117188 339.6666717529297" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-4"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-4"></mpath></animateMotion></circle><path id="tcp-path-5" d="M 515.6666870117188 317.18667175292967 Q 495.16668701171875 328.6666717529297 474.66668701171875 340.1466717529297" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-5"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-5"></mpath></animateMotion></circle><path id="tcp-path-6" d="M 573.7381155831473 163.6666717529297 Q 495.16668701171875 251.6666717529297 416.5952584402902 339.6666717529297" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-6"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-6"></mpath></animateMotion></circle><path id="tcp-path-7" d="M 524.8991845905423 185.6666717529297 Q 404.34655036149377 111.83667959052676 244.70667266845703 108.57047375892104" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-7"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-7"></mpath></animateMotion></circle></svg>
-
-            <!-- Draggable Container Nodes Canvas -->
-            <div id="container-grid" class="relative z-20 w-full h-full min-h-96"><div role="button" tabindex="0" data-component-id="card-external-network" data-component-type="card" data-component-variant="filled" data-container-id="c-internet" class="absolute w-44 select-none rounded-md bg-pine-green text-light-on-primary p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border border-light-primary z-20" style="left: 20px; top: 190px;">
-              <header class="flex items-center justify-between gap-gutter-sm">
-                <div class="flex items-center gap-gutter-xs min-w-0">
-                  <span class="material-symbols-outlined text-jungle-green text-headline-md shrink-0" aria-hidden="true">public</span>
-                  <h3 class="font-title text-title-md text-light-on-primary truncate" data-design-text-token="title-md">Internet</h3>
+        <!-- Top SUSE Branded Header -->
+        <header class="sticky top-0 z-30 bg-pine-green text-light-on-primary border-b border-light-primary px-gutter-lg py-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-md">
+                    <!-- SUSE Brand Logo -->
+                    <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxODAgNDgiIGZpbGw9Im5vbmUiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0iU1VTRSBMb2dvIj4KICA8IS0tIFNVU0UgQ2hhbWVsZW9uIE1hcmsgaW4gSnVuZ2xlIEdyZWVuICgjMzBCQTc4KSAtLT4KICA8ZyBmaWxsPSIjMzBCQTc4Ij4KICAgIDwhLS0gSGVhZCAmIEJvZHkgLS0+CiAgICA8cGF0aCBkPSJNMTAuNSAyMy41YzIuMi01LjQgNy44LTkuOCAxNC41LTExLjIgMS44LS40IDMuNi0uNSA1LjQtLjRsLTEuOSA0LjggMy42LTQuNWMyLjEuMyA0LjEuOSA1LjkgMS43bC0yLjMgNS4xIDQuMS00LjJjMS44IDEgMy40IDIuMiA0LjggMy43bC0yLjUgNC44IDMuOS0zLjJjMi41IDMuMSA0IDcgNCAxMS4yIDAgNy43LTUuOCAxMy43LTEzLjIgMTMuNy01LjYgMC0xMC4xLTMuOS0xMC4xLTguOSAwLTMuOSAyLjctNi45IDYuMy02LjkgMi44IDAgNC45IDIgNC45IDQuNSAwIDItMS41IDMuNS0zLjQgMy41LTEuNCAwLTIuNS0xLTIuNS0yLjMgMC0xIC43LTEuOCAxLjctMS44LjYgMCAxLjEuNCAxLjIgMSAuOC0uMyAxLjItMSAxLjItMS44IDAtMS40LTEuMi0yLjUtMi44LTIuNS0yLjMgMC00LjEgMS45LTQuMSA0LjUgMCAzLjYgMy4xIDYuNCA3LjEgNi40IDUuMyAwIDkuNC00LjIgOS40LTkuOCAwLTMuOC0xLjgtNy4xLTQuOC05LjEtMS45IDEuMy00LjEgMi02LjUgMi0yLjUgMC00LjgtLjctNi44LTEuOWwtMi4xIDUuNmMtLjQgMS0xLjQgMS43LTIuNSAxLjdoLTQuNGMtMSAwLTEuNy0uOC0xLjUtMS43LjItLjkgMS0xLjUgMi0xLjVoMi40bDEuNS00LjFjLTIuNi0uNy01LjEtLjUtNy40LjVsLTEuNiA0LjRjLS4zLjktMS4yIDEuNS0yLjIgMS41SDEyYy0xIDAtMS43LS44LTEuNS0xLjcuMi0uOSAxLTEuNSAyLTEuNWgyLjFsMS4yLTMuM2MtMi42LS4xLTQuOS0xLTYuMS0yLjUtLjYtLjgtLjYtMS45LS4yLTIuN3oiLz4KICAgIDwhLS0gR2VvbWV0cmljIEV5ZSAtLT4KICAgIDxjaXJjbGUgY3g9IjE3LjUiIGN5PSIxOS41IiByPSIyLjYiIGZpbGw9IiMwQzMyMkMiLz4KICAgIDxjaXJjbGUgY3g9IjE3LjUiIGN5PSIxOS41IiByPSIxLjIiIGZpbGw9IiMzMEJBNzgiLz4KICA8L2c+CiAgPCEtLSBTVVNFIFdvcmRtYXJrIC0tPgogIDx0ZXh0IHg9IjYyIiB5PSIzNCIgZmlsbD0iI0ZGRkZGRiIgZm9udC1mYW1pbHk9IidXaXggTWFkZWZvciBEaXNwbGF5JywgJ0luc3RydW1lbnQgU2FucycsIEFyaWFsLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjI4IiBmb250LXdlaWdodD0iNzAwIiBsZXR0ZXItc3BhY2luZz0iMi41Ij5TVVNFPC90ZXh0Pgo8L3N2Zz4K" alt="SUSE Logo" class="h-9 w-auto shrink-0">
+                    <div class="flex flex-col">
+                        <div class="flex items-center gap-gutter-sm">
+                            <h1 class="font-headline text-headline-md text-light-on-primary" data-design-text-token="headline-md">SUSE  · Container &amp; eBPF Monitor</h1>
+                            
+                        </div>
+                        <p class="font-body text-body-sm text-mint" data-design-text-token="body-sm">Live kernel-level TCP observability powered by eBPF</p>
+                    </div>
                 </div>
-              </header>
-              <div class="flex flex-col gap-gutter-xs">
-                <span class="font-mono text-mono-sm text-mint tabular-nums" data-design-text-token="mono-sm">0.0.0.0/0</span>
-                <p class="font-body text-body-sm text-light-on-primary" data-design-text-token="body-sm">External WAN</p>
-              </div>
-              <footer class="pt-gutter-xs border-t border-light-primary flex items-center justify-between gap-gutter-sm">
-                <span class="font-label text-label-sm text-mint" data-design-text-token="label-sm">WAN Boundary</span>
-              </footer>
-            </div><div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-container-id="c-ingress" class="absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border border-light-outline-variant hover:border-jungle-green z-20 " style="left: 245px; top: 190px;">
-              <header class="flex items-center justify-between gap-gutter-sm">
-                <div class="flex items-center gap-gutter-xs min-w-0">
-                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
-                  <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">rancher-ingress</h3>
+
+                <div class="flex items-center gap-gutter-lg">
+                    <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded bg-light-primary">
+                        <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Active eBPF stream" class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green"></span>
+                        <span class="font-label text-label-sm text-light-on-primary" data-design-text-token="label-sm">eBPF Probe Active</span>
+                    </div>
+
+                    <div class="flex items-center gap-gutter-md">
+                        <div class="flex items-center gap-gutter-xs">
+                            <span class="font-body text-body-sm text-mint" data-design-text-token="body-sm">Containers</span>
+                            <span id="container-count-badge" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center px-gutter-sm py-gutter-xs rounded bg-jungle-green text-pine-green font-label text-label-sm tabular-nums">
+                                <span data-design-text-token="label-sm">6</span>
+                            </span>
+                        </div>
+                        
+                    </div>
                 </div>
-                <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">10.42.0.10</span>
-              </header>
-              <div class="flex flex-col gap-gutter-xs">
-                <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">registry.suse.com/rancher/nginx:1.25</p>
-              </div>
-              <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
-                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Ingress</span>
-                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Running</span>
-              </footer>
-            </div><div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-container-id="c-gateway" class="absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border border-light-outline-variant hover:border-jungle-green z-20 " style="left: 520px; top: 190px;">
-              <header class="flex items-center justify-between gap-gutter-sm">
-                <div class="flex items-center gap-gutter-xs min-w-0">
-                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
-                  <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">suse-api-gateway</h3>
+            </div>
+        </header>
+
+        <!-- Main Split Workspace: Topology (Left) + eBPF Event Feed (Right) -->
+        <main class="flex-1 grid grid-cols-1 lg:grid-cols-12">
+
+            <!-- Left Column: Container Topology Canvas + Bottom Action Bar -->
+            <section class="lg:col-span-8 flex flex-col justify-between bg-light-surface border-b lg:border-b-0 lg:border-r border-light-outline-variant">
+                <div class="p-gutter-lg flex-1 flex flex-col gap-gutter-md">
+                    <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                        <div>
+                            <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Cluster Container Topology</h2>
+                            <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Drag containers to rearrange. Click to select. Green arrows indicate active TCP connections traced via eBPF.</p>
+                        </div>
+                        <div class="flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant">
+                            <span class="inline-block w-3 h-0.5 bg-jungle-green" aria-hidden="true"></span>
+                            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Active TCP Flow</span>
+                        </div>
+                    </div>
+
+                    <!-- Topology Stage with SVG TCP Arrows + Draggable Container Cards -->
+                    <div id="topology-stage" class="relative flex-1 min-h-96 rounded-md bg-light-surface-container-low border border-light-outline-variant overflow-hidden">
+                        <!-- SVG Layer for TCP Connections -->
+                        <svg id="tcp-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10" aria-hidden="true" viewBox="0 0 804.6666870117188 799.3333740234375"><defs><marker id="tcp-arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#0C322C"></polygon></marker></defs><path id="tcp-path-0" d="M 201.66666793823242 252.91968385834198 Q 233.1666774749756 252.6666717529297 240.66668701171875 252.60643071708841" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-0"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-0"></mpath></animateMotion></circle><path id="tcp-path-1" d="M 515.6666870117188 252.113236622171 Q 370.6666774749756 252.6666717529297 201.66666793823242 253.31170993378916" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-1"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-1"></mpath></animateMotion></circle><path id="tcp-path-2" d="M 474.66668701171875 251.6666717529297 Q 495.16668701171875 251.6666717529297 515.6666870117188 251.6666717529297" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-2"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-2"></mpath></animateMotion></circle><path id="tcp-path-3" d="M 632.6666870117188 185.6666717529297 Q 632.6666870117188 174.6666717529297 632.6666870117188 163.6666717529297" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-3"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-3"></mpath></animateMotion></circle><path id="tcp-path-4" d="M 632.6666870117188 317.6666717529297 Q 632.6666870117188 328.6666717529297 632.6666870117188 339.6666717529297" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-4"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-4"></mpath></animateMotion></circle><path id="tcp-path-5" d="M 515.6666870117188 317.18667175292967 Q 495.16668701171875 328.6666717529297 474.66668701171875 340.1466717529297" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-5"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-5"></mpath></animateMotion></circle><path id="tcp-path-6" d="M 573.7381155831473 163.6666717529297 Q 495.16668701171875 251.6666717529297 416.5952584402902 339.6666717529297" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-6"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-6"></mpath></animateMotion></circle><path id="tcp-path-7" d="M 524.8991845905423 185.6666717529297 Q 404.34655036149377 111.83667959052676 244.70667266845703 108.57047375892104" fill="none" stroke="#30BA78" stroke-width="2" marker-end="url(#tcp-arrowhead)"></path><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="0s"><mpath href="#tcp-path-7"></mpath></animateMotion></circle><circle r="3.5" fill="#0C322C" stroke="#30BA78" stroke-width="1.5" style="transform-box: fill-box; transform-origin: center;"><animateMotion dur="1.8s" repeatCount="indefinite" begin="-0.9s"><mpath href="#tcp-path-7"></mpath></animateMotion></circle></svg>
+                        <!-- SVG Layer for Flying eBPF Event Dots -->
+                        <svg id="ebpf-dots-svg" class="absolute inset-0 w-full h-full pointer-events-none z-30" aria-hidden="true"></svg>
+
+                        <!-- Draggable Container Nodes Canvas -->
+                        <div id="container-grid" class="relative z-20 w-full h-full min-h-96"><div role="button" tabindex="0" data-component-id="card-external-network" data-component-type="card" data-component-variant="filled" data-container-id="c-internet" class="absolute w-44 select-none rounded-md bg-pine-green text-light-on-primary p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border border-light-primary z-20" style="left: 20px; top: 190px;">
+                            <header class="flex items-center justify-between gap-gutter-sm">
+                                <div class="flex items-center gap-gutter-xs min-w-0">
+                                    <span class="material-symbols-outlined text-jungle-green text-headline-md shrink-0" aria-hidden="true">public</span>
+                                    <h3 class="font-title text-title-md text-light-on-primary truncate" data-design-text-token="title-md">Internet</h3>
+                                </div>
+                            </header>
+                            <div class="flex flex-col gap-gutter-xs">
+                                <span class="font-mono text-mono-sm text-mint tabular-nums" data-design-text-token="mono-sm">0.0.0.0/0</span>
+                                <p class="font-body text-body-sm text-light-on-primary" data-design-text-token="body-sm">External WAN</p>
+                            </div>
+                            <footer class="pt-gutter-xs border-t border-light-primary flex items-center justify-between gap-gutter-sm">
+                                <span class="font-label text-label-sm text-mint" data-design-text-token="label-sm">WAN Boundary</span>
+                            </footer>
+                        </div><div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-container-id="c-ingress" class="absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border border-light-outline-variant hover:border-jungle-green z-20 " style="left: 245px; top: 190px;">
+                            <header class="flex items-center justify-between gap-gutter-sm">
+                                <div class="flex items-center gap-gutter-xs min-w-0">
+                                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
+                                    <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">rancher-ingress</h3>
+                                </div>
+                                <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">10.42.0.10</span>
+                            </header>
+                            <div class="flex flex-col gap-gutter-xs">
+                                <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">registry.suse.com/rancher/nginx:1.25</p>
+                            </div>
+                            <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Ingress</span>
+                                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Running</span>
+                            </footer>
+                        </div><div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-container-id="c-gateway" class="absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border border-light-outline-variant hover:border-jungle-green z-20 " style="left: 520px; top: 190px;">
+                            <header class="flex items-center justify-between gap-gutter-sm">
+                                <div class="flex items-center gap-gutter-xs min-w-0">
+                                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
+                                    <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">suse-api-gateway</h3>
+                                </div>
+                                <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">10.42.0.14</span>
+                            </header>
+                            <div class="flex flex-col gap-gutter-xs">
+                                <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">registry.suse.com/bci/bci-base:15.6</p>
+                            </div>
+                            <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Gateway</span>
+                                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Running</span>
+                            </footer>
+                        </div><div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-container-id="c-auth" class="absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border border-light-outline-variant hover:border-jungle-green z-20 " style="left: 520px; top: 36px;">
+                            <header class="flex items-center justify-between gap-gutter-sm">
+                                <div class="flex items-center gap-gutter-xs min-w-0">
+                                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
+                                    <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">neuvector-auth</h3>
+                                </div>
+                                <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">10.42.0.19</span>
+                            </header>
+                            <div class="flex flex-col gap-gutter-xs">
+                                <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">registry.suse.com/neuvector/enforcer:5.3</p>
+                            </div>
+                            <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Security</span>
+                                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Running</span>
+                            </footer>
+                        </div><div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-container-id="c-cache" class="absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border border-light-outline-variant hover:border-jungle-green z-20 " style="left: 520px; top: 344px;">
+                            <header class="flex items-center justify-between gap-gutter-sm">
+                                <div class="flex items-center gap-gutter-xs min-w-0">
+                                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
+                                    <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">valkey-session</h3>
+                                </div>
+                                <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">10.42.0.27</span>
+                            </header>
+                            <div class="flex flex-col gap-gutter-xs">
+                                <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">registry.suse.com/bci/valkey:7.2</p>
+                            </div>
+                            <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Cache</span>
+                                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Running</span>
+                            </footer>
+                        </div><div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-container-id="c-db" class="absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border border-light-outline-variant hover:border-jungle-green z-20 " style="left: 245px; top: 344px;">
+                            <header class="flex items-center justify-between gap-gutter-sm">
+                                <div class="flex items-center gap-gutter-xs min-w-0">
+                                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
+                                    <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">postgres-orders</h3>
+                                </div>
+                                <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">10.42.0.31</span>
+                            </header>
+                            <div class="flex flex-col gap-gutter-xs">
+                                <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">registry.suse.com/bci/postgres:16.2</p>
+                            </div>
+                            <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Database</span>
+                                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Running</span>
+                            </footer>
+                        </div><div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-container-id="c-dyn-1795515611028" class="absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border-2 border-jungle-green z-30 container-enter" style="left: 24px; top: 36px;">
+                            <header class="flex items-center justify-between gap-gutter-sm">
+                                <div class="flex items-center gap-gutter-xs min-w-0">
+                                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
+                                    <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">k3s-worker-edge-1</h3>
+                                </div>
+                                <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">10.42.0.35</span>
+                            </header>
+                            <div class="flex flex-col gap-gutter-xs">
+                                <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">registry.suse.com/rancher/k3s:v1.30</p>
+                            </div>
+                            <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Worker</span>
+                                <span class="font-label text-label-sm text-light-secondary" data-design-text-token="label-sm">Selected</span>
+                            </footer>
+                        </div></div>
+
+                        <!-- Bottom eBPF Syscall / Event-Type Source Nodes -->
+                        <div id="ebpf-event-buckets" class="absolute bottom-0 inset-x-0 z-20 bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm">
+                            <span class="font-label text-label-sm text-light-on-surface-variant shrink-0" data-design-text-token="label-sm">eBPF Sources</span>
+                            <div class="flex flex-wrap items-center gap-gutter-sm">
+                                <button type="button" data-ebpf-bucket="openat" title="Trigger openat() event to selected container" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant hover:border-jungle-green transition-colors duration-state-change ease-state-change">
+                                    <span class="inline-block w-2 h-2 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
+                                    <span class="material-symbols-outlined text-body-md text-light-secondary shrink-0" aria-hidden="true">folder_open</span>
+                                    <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">openat()</span>
+                                </button>
+                                <button type="button" data-ebpf-bucket="exec" title="Trigger exec() event to selected container" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant hover:border-pine-green transition-colors duration-state-change ease-state-change">
+                                    <span class="inline-block w-2 h-2 rounded-full bg-pine-green shrink-0" aria-hidden="true"></span>
+                                    <span class="material-symbols-outlined text-body-md text-pine-green shrink-0" aria-hidden="true">terminal</span>
+                                    <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">exec()</span>
+                                </button>
+                                <button type="button" data-ebpf-bucket="create" title="Trigger create event to selected container" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant hover:border-light-secondary transition-colors duration-state-change ease-state-change">
+                                    <span class="inline-block w-2 h-2 rounded-full bg-light-secondary shrink-0" aria-hidden="true"></span>
+                                    <span class="material-symbols-outlined text-body-md text-light-secondary shrink-0" aria-hidden="true">add_circle</span>
+                                    <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">create</span>
+                                </button>
+                                <button type="button" data-ebpf-bucket="tcp_io" title="Trigger tcp_io event to selected container" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant hover:border-jungle-green transition-colors duration-state-change ease-state-change">
+                                    <span class="inline-block w-2 h-2 rounded-full bg-light-on-secondary-container shrink-0" aria-hidden="true"></span>
+                                    <span class="material-symbols-outlined text-body-md text-light-on-secondary-container shrink-0" aria-hidden="true">swap_horiz</span>
+                                    <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">tcp_io</span>
+                                </button>
+                                <button type="button" data-ebpf-bucket="close" title="Trigger close() event to selected container" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low border border-light-outline-variant hover:border-persimmon transition-colors duration-state-change ease-state-change">
+                                    <span class="inline-block w-2 h-2 rounded-full bg-persimmon shrink-0" aria-hidden="true"></span>
+                                    <span class="material-symbols-outlined text-body-md text-light-error shrink-0" aria-hidden="true">delete_sweep</span>
+                                    <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">close()</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">10.42.0.14</span>
-              </header>
-              <div class="flex flex-col gap-gutter-xs">
-                <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">registry.suse.com/bci/bci-base:15.6</p>
-              </div>
-              <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
-                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Gateway</span>
-                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Running</span>
-              </footer>
-            </div><div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-container-id="c-auth" class="absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border border-light-outline-variant hover:border-jungle-green z-20 " style="left: 520px; top: 36px;">
-              <header class="flex items-center justify-between gap-gutter-sm">
-                <div class="flex items-center gap-gutter-xs min-w-0">
-                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
-                  <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">neuvector-auth</h3>
+
+                <!-- Bottom Lifecycle Controls Bar -->
+                <footer class="px-gutter-lg py-gutter-md bg-light-surface-container-lowest border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+                    
+
+                    <div class="flex flex-wrap items-center gap-gutter-md">
+                        <!-- COMPONENT: button-with-icon -->
+                        <button id="btn-create-container" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-secondary text-light-on-secondary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-pine-green focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jungle-green active:opacity-90">
+                            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">add_box</span>
+                            <span data-design-text-token="label-lg">Create Container</span>
+                        </button>
+
+                        <!-- COMPONENT: button-with-icon-destructive -->
+                        <button id="btn-destroy-container" data-component-id="button-with-icon-destructive" data-component-type="button" data-component-variant="destructive" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-surface-container-lowest border border-light-error text-light-error font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-error-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-error active:opacity-90 disabled:opacity-40 disabled:pointer-events-none">
+                            <span class="material-symbols-outlined text-headline-md" aria-hidden="true">delete</span>
+                            <span data-design-text-token="label-lg">Destroy Container</span>
+                        </button>
+                    </div>
+                </footer>
+            </section>
+
+            <!-- Right Column: Live eBPF Event Feed -->
+            <aside class="lg:col-span-4 bg-light-surface-container-low flex flex-col">
+                <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-sm bg-light-surface-container-lowest">
+                    <div class="flex items-center gap-gutter-sm">
+                        <span class="material-symbols-outlined text-light-secondary text-headline-md" aria-hidden="true">terminal</span>
+                        <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">eBPF Event Feed</h2>
+                    </div>
+                    <div class="flex items-center gap-gutter-sm">
+                        <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">
+                            <span data-design-text-token="label-sm">Live Trace</span>
+                        </span>
+                        <button id="btn-toggle-feed" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Pause eBPF feed" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-secondary">
+                            <span id="feed-toggle-icon" class="material-symbols-outlined text-headline-md" aria-hidden="true">pause</span>
+                        </button>
+                    </div>
                 </div>
-                <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">10.42.0.19</span>
-              </header>
-              <div class="flex flex-col gap-gutter-xs">
-                <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">registry.suse.com/neuvector/enforcer:5.3</p>
-              </div>
-              <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
-                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Security</span>
-                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Running</span>
-              </footer>
-            </div><div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-container-id="c-cache" class="absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border border-light-outline-variant hover:border-jungle-green z-20 " style="left: 520px; top: 344px;">
-              <header class="flex items-center justify-between gap-gutter-sm">
-                <div class="flex items-center gap-gutter-xs min-w-0">
-                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
-                  <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">valkey-session</h3>
+
+                <div class="p-gutter-md flex-1 overflow-y-auto">
+                    <!-- COMPONENT: list-two-line -->
+                    <ul id="ebpf-feed-list" data-component-id="list-two-line" data-component-type="list" data-component-variant="two-line" class="w-full divide-y divide-light-outline-variant rounded-md bg-light-surface-container-lowest border border-light-outline-variant"><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_recvmsg</span>
+                            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:19.474</span>
+                        </div>
+                        <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.19 → 10.42.0.31:5432</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2,257 B · pid 5088</span>
+                    </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_sendmsg</span>
+                            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:16.674</span>
+                        </div>
+                        <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.14 → 10.42.0.35:8080</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2,378 B · pid 4817</span>
+                    </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">sock_ops</span>
+                            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:13.874</span>
+                        </div>
+                        <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.10 → 10.42.0.14:8080</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">1,282 B · pid 5077</span>
+                    </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">sock_ops</span>
+                            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:11.074</span>
+                        </div>
+                        <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.19 → 10.42.0.31:5432</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2,049 B · pid 5189</span>
+                    </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <span class="font-mono text-mono-sm text-pine-green" data-design-text-token="mono-sm">tcp_connect</span>
+                            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:11.029</span>
+                        </div>
+                        <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.14 → 10.42.0.35:8080</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">container_start · k3s-worker-edge-1</span>
+                    </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_sendmsg</span>
+                            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:08.274</span>
+                        </div>
+                        <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">0.0.0.0/0 → 10.42.0.10:443</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">1,554 B · pid 5150</span>
+                    </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_sendmsg</span>
+                            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:05.474</span>
+                        </div>
+                        <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.14 → 0.0.0.0/0:443</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2,273 B · pid 4953</span>
+                    </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_recvmsg</span>
+                            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:02.674</span>
+                        </div>
+                        <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.14 → 10.42.0.27:6379</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">1,175 B · pid 5045</span>
+                    </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_recvmsg</span>
+                            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:19:59.874</span>
+                        </div>
+                        <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.19 → 10.42.0.31:5432</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2,071 B · pid 4807</span>
+                    </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_sendmsg</span>
+                            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:19:57.074</span>
+                        </div>
+                        <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.14 → 0.0.0.0/0:443</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">1,299 B · pid 4848</span>
+                    </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">sock_ops</span>
+                            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:19:54.274</span>
+                        </div>
+                        <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.19 → 10.42.0.31:5432</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">559 B · pid 4910</span>
+                    </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
+                        <div class="flex items-center justify-between gap-gutter-sm">
+                            <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_recvmsg</span>
+                            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:19:51.474</span>
+                        </div>
+                        <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.19 → 10.42.0.31:5432</span>
+                        <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2,118 B · pid 5037</span>
+                    </li></ul>
                 </div>
-                <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">10.42.0.27</span>
-              </header>
-              <div class="flex flex-col gap-gutter-xs">
-                <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">registry.suse.com/bci/valkey:7.2</p>
-              </div>
-              <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
-                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Cache</span>
-                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Running</span>
-              </footer>
-            </div><div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-container-id="c-db" class="absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border border-light-outline-variant hover:border-jungle-green z-20 " style="left: 245px; top: 344px;">
-              <header class="flex items-center justify-between gap-gutter-sm">
-                <div class="flex items-center gap-gutter-xs min-w-0">
-                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
-                  <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">postgres-orders</h3>
-                </div>
-                <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">10.42.0.31</span>
-              </header>
-              <div class="flex flex-col gap-gutter-xs">
-                <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">registry.suse.com/bci/postgres:16.2</p>
-              </div>
-              <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
-                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Database</span>
-                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Running</span>
-              </footer>
-            </div><div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-container-id="c-dyn-1795515611028" class="absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green border-2 border-jungle-green z-30 container-enter" style="left: 24px; top: 36px;">
-              <header class="flex items-center justify-between gap-gutter-sm">
-                <div class="flex items-center gap-gutter-xs min-w-0">
-                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
-                  <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">k3s-worker-edge-1</h3>
-                </div>
-                <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">10.42.0.35</span>
-              </header>
-              <div class="flex flex-col gap-gutter-xs">
-                <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">registry.suse.com/rancher/k3s:v1.30</p>
-              </div>
-              <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
-                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Worker</span>
-                <span class="font-label text-label-sm text-light-secondary" data-design-text-token="label-sm">Selected</span>
-              </footer>
-            </div></div>
-          </div>
-        </div>
+            </aside>
 
-        <!-- Bottom Lifecycle Controls Bar -->
-        <footer class="px-gutter-lg py-gutter-md bg-light-surface-container-lowest border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
-          
+        </main>
+    </div>
 
-          <div class="flex flex-wrap items-center gap-gutter-md">
-            <!-- COMPONENT: button-with-icon -->
-            <button id="btn-create-container" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-secondary text-light-on-secondary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-pine-green focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-jungle-green active:opacity-90">
-              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">add_box</span>
-              <span data-design-text-token="label-lg">Create Container</span>
-            </button>
+    <script>
+     (function () {
+         const initialContainers = [
+             {
+                 id: 'c-internet',
+                 name: 'Internet',
+                 ip: '0.0.0.0/0',
+                 image: 'External WAN',
+                 role: 'External Network',
+                 isExternal: true,
+                 x: 20,
+                 y: 190
+             },
+             {
+                 id: 'c-ingress',
+                 name: 'rancher-ingress',
+                 ip: '10.42.0.10',
+                 image: 'registry.suse.com/rancher/nginx:1.25',
+                 role: 'Ingress',
+                 x: 245,
+                 y: 190
+             },
+             {
+                 id: 'c-gateway',
+                 name: 'suse-api-gateway',
+                 ip: '10.42.0.14',
+                 image: 'registry.suse.com/bci/bci-base:15.6',
+                 role: 'Gateway',
+                 x: 520,
+                 y: 190
+             },
+             {
+                 id: 'c-auth',
+                 name: 'neuvector-auth',
+                 ip: '10.42.0.19',
+                 image: 'registry.suse.com/neuvector/enforcer:5.3',
+                 role: 'Security',
+                 x: 520,
+                 y: 36
+             },
+             {
+                 id: 'c-cache',
+                 name: 'valkey-session',
+                 ip: '10.42.0.27',
+                 image: 'registry.suse.com/bci/valkey:7.2',
+                 role: 'Cache',
+                 x: 520,
+                 y: 344
+             },
+             {
+                 id: 'c-db',
+                 name: 'postgres-orders',
+                 ip: '10.42.0.31',
+                 image: 'registry.suse.com/bci/postgres:16.2',
+                 role: 'Database',
+                 x: 245,
+                 y: 344
+             }
+         ];
 
-            <!-- COMPONENT: button-with-icon-destructive -->
-            <button id="btn-destroy-container" data-component-id="button-with-icon-destructive" data-component-type="button" data-component-variant="destructive" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-light-surface-container-lowest border border-light-error text-light-error font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-error-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-error active:opacity-90 disabled:opacity-40 disabled:pointer-events-none">
-              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">delete</span>
-              <span data-design-text-token="label-lg">Destroy Container</span>
-            </button>
-          </div>
-        </footer>
-      </section>
+         const initialLinks = [
+             { from: 'c-internet', to: 'c-ingress', port: ':443', direction: 'ingress' },
+             { from: 'c-gateway', to: 'c-internet', port: ':443', direction: 'egress' },
+             { from: 'c-ingress', to: 'c-gateway', port: ':8080', direction: 'tcp' },
+             { from: 'c-gateway', to: 'c-auth', port: ':8443', direction: 'tcp' },
+             { from: 'c-gateway', to: 'c-cache', port: ':6379', direction: 'tcp' },
+             { from: 'c-gateway', to: 'c-db', port: ':5432', direction: 'tcp' },
+             { from: 'c-auth', to: 'c-db', port: ':5432', direction: 'tcp' }
+         ];
 
-      <!-- Right Column: Live eBPF Event Feed -->
-      <aside class="lg:col-span-4 bg-light-surface-container-low flex flex-col">
-        <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-sm bg-light-surface-container-lowest">
-          <div class="flex items-center gap-gutter-sm">
-            <span class="material-symbols-outlined text-light-secondary text-headline-md" aria-hidden="true">terminal</span>
-            <h2 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">eBPF Event Feed</h2>
-          </div>
-          <div class="flex items-center gap-gutter-sm">
-            <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">
-              <span data-design-text-token="label-sm">Live Trace</span>
-            </span>
-            <button id="btn-toggle-feed" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Pause eBPF feed" class="inline-flex items-center justify-center w-9 h-9 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-secondary">
-              <span id="feed-toggle-icon" class="material-symbols-outlined text-headline-md" aria-hidden="true">pause</span>
-            </button>
-          </div>
-        </div>
+         const extraTemplates = [
+             { name: 'k3s-worker-edge', image: 'registry.suse.com/rancher/k3s:v1.30', role: 'Worker' },
+             { name: 'cilium-ebpf-probe', image: 'quay.io/cilium/cilium:v1.15.4', role: 'eBPF' },
+             { name: 'longhorn-vol-mgr', image: 'registry.suse.com/longhorn/manager:1.6', role: 'Storage' },
+             { name: 'otel-collector', image: 'ghcr.io/open-telemetry/otelcol:0.98', role: 'Telemetry' },
+             { name: 'suse-edge-api', image: 'registry.suse.com/edge/api-server:2.4', role: 'Service' }
+         ];
 
-        <div class="p-gutter-md flex-1 overflow-y-auto">
-          <!-- COMPONENT: list-two-line -->
-          <ul id="ebpf-feed-list" data-component-id="list-two-line" data-component-type="list" data-component-variant="two-line" class="w-full divide-y divide-light-outline-variant rounded-md bg-light-surface-container-lowest border border-light-outline-variant"><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
-            <div class="flex items-center justify-between gap-gutter-sm">
-              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_recvmsg</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:19.474</span>
-            </div>
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.19 → 10.42.0.31:5432</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2,257 B · pid 5088</span>
-          </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
-            <div class="flex items-center justify-between gap-gutter-sm">
-              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_sendmsg</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:16.674</span>
-            </div>
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.14 → 10.42.0.35:8080</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2,378 B · pid 4817</span>
-          </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
-            <div class="flex items-center justify-between gap-gutter-sm">
-              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">sock_ops</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:13.874</span>
-            </div>
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.10 → 10.42.0.14:8080</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">1,282 B · pid 5077</span>
-          </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
-            <div class="flex items-center justify-between gap-gutter-sm">
-              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">sock_ops</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:11.074</span>
-            </div>
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.19 → 10.42.0.31:5432</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2,049 B · pid 5189</span>
-          </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
-            <div class="flex items-center justify-between gap-gutter-sm">
-              <span class="font-mono text-mono-sm text-pine-green" data-design-text-token="mono-sm">tcp_connect</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:11.029</span>
-            </div>
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.14 → 10.42.0.35:8080</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">container_start · k3s-worker-edge-1</span>
-          </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
-            <div class="flex items-center justify-between gap-gutter-sm">
-              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_sendmsg</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:08.274</span>
-            </div>
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">0.0.0.0/0 → 10.42.0.10:443</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">1,554 B · pid 5150</span>
-          </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
-            <div class="flex items-center justify-between gap-gutter-sm">
-              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_sendmsg</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:05.474</span>
-            </div>
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.14 → 0.0.0.0/0:443</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2,273 B · pid 4953</span>
-          </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
-            <div class="flex items-center justify-between gap-gutter-sm">
-              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_recvmsg</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:20:02.674</span>
-            </div>
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.14 → 10.42.0.27:6379</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">1,175 B · pid 5045</span>
-          </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
-            <div class="flex items-center justify-between gap-gutter-sm">
-              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_recvmsg</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:19:59.874</span>
-            </div>
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.19 → 10.42.0.31:5432</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2,071 B · pid 4807</span>
-          </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
-            <div class="flex items-center justify-between gap-gutter-sm">
-              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_sendmsg</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:19:57.074</span>
-            </div>
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.14 → 0.0.0.0/0:443</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">1,299 B · pid 4848</span>
-          </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
-            <div class="flex items-center justify-between gap-gutter-sm">
-              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">sock_ops</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:19:54.274</span>
-            </div>
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.19 → 10.42.0.31:5432</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">559 B · pid 4910</span>
-          </li><li class="px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs">
-            <div class="flex items-center justify-between gap-gutter-sm">
-              <span class="font-mono text-mono-sm text-light-secondary" data-design-text-token="mono-sm">tcp_recvmsg</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11:19:51.474</span>
-            </div>
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">10.42.0.19 → 10.42.0.31:5432</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2,118 B · pid 5037</span>
-          </li></ul>
-        </div>
-      </aside>
+         let containers = [...initialContainers];
+         let links = [...initialLinks];
+         let selectedId = 'c-gateway';
+         let newlyCreatedId = null;
+         let nextIpOctet = 35;
+         let templateIndex = 0;
+         let feedPaused = false;
 
-    </main>
-  </div>
+         const initialEvents = [
+             { probe: 'tc_ingress', src: '203.0.113.42', dst: '10.42.0.10:443', meta: 'WAN_IN · 1,840 B', time: '01:50:19.104', type: 'tcp' },
+             { probe: 'tc_egress', src: '10.42.0.14', dst: '198.51.100.8:443', meta: 'WAN_OUT · 920 B', time: '01:50:18.780', type: 'egress' },
+             { probe: 'tcp_sendmsg', src: '10.42.0.10', dst: '10.42.0.14:8080', meta: '1,420 B · pid 4821', time: '01:50:18.412', type: 'tcp' },
+             { probe: 'tcp_connect', src: '10.42.0.14', dst: '10.42.0.19:8443', meta: 'SYN_SENT · pid 5104', time: '01:50:17.904', type: 'tcp' },
+             { probe: 'sock_ops', src: '10.42.0.14', dst: '10.42.0.27:6379', meta: 'ESTABLISHED · 640 B', time: '01:50:16.755', type: 'tcp' },
+             { probe: 'tcp_sendmsg', src: '10.42.0.14', dst: '10.42.0.31:5432', meta: '2,048 B · pid 5109', time: '01:50:15.320', type: 'tcp' }
+         ];
 
-  <script>
-    (function () {
-      const initialContainers = [
-        {
-          id: 'c-internet',
-          name: 'Internet',
-          ip: '0.0.0.0/0',
-          image: 'External WAN',
-          role: 'External Network',
-          isExternal: true,
-          x: 20,
-          y: 190
-        },
-        {
-          id: 'c-ingress',
-          name: 'rancher-ingress',
-          ip: '10.42.0.10',
-          image: 'registry.suse.com/rancher/nginx:1.25',
-          role: 'Ingress',
-          x: 245,
-          y: 190
-        },
-        {
-          id: 'c-gateway',
-          name: 'suse-api-gateway',
-          ip: '10.42.0.14',
-          image: 'registry.suse.com/bci/bci-base:15.6',
-          role: 'Gateway',
-          x: 520,
-          y: 190
-        },
-        {
-          id: 'c-auth',
-          name: 'neuvector-auth',
-          ip: '10.42.0.19',
-          image: 'registry.suse.com/neuvector/enforcer:5.3',
-          role: 'Security',
-          x: 520,
-          y: 36
-        },
-        {
-          id: 'c-cache',
-          name: 'valkey-session',
-          ip: '10.42.0.27',
-          image: 'registry.suse.com/bci/valkey:7.2',
-          role: 'Cache',
-          x: 520,
-          y: 344
-        },
-        {
-          id: 'c-db',
-          name: 'postgres-orders',
-          ip: '10.42.0.31',
-          image: 'registry.suse.com/bci/postgres:16.2',
-          role: 'Database',
-          x: 245,
-          y: 344
-        }
-      ];
+         let events = [...initialEvents];
 
-      const initialLinks = [
-        { from: 'c-internet', to: 'c-ingress', port: ':443', direction: 'ingress' },
-        { from: 'c-gateway', to: 'c-internet', port: ':443', direction: 'egress' },
-        { from: 'c-ingress', to: 'c-gateway', port: ':8080', direction: 'tcp' },
-        { from: 'c-gateway', to: 'c-auth', port: ':8443', direction: 'tcp' },
-        { from: 'c-gateway', to: 'c-cache', port: ':6379', direction: 'tcp' },
-        { from: 'c-gateway', to: 'c-db', port: ':5432', direction: 'tcp' },
-        { from: 'c-auth', to: 'c-db', port: ':5432', direction: 'tcp' }
-      ];
+         const gridEl = document.getElementById('container-grid');
+         const svgEl = document.getElementById('tcp-svg');
+         const dotsSvgEl = document.getElementById('ebpf-dots-svg');
+         const stageEl = document.getElementById('topology-stage');
+         const bucketsBarEl = document.getElementById('ebpf-event-buckets');
+         const feedListEl = document.getElementById('ebpf-feed-list');
+         const selectionStatusEl = document.getElementById('selection-status');
+         const containerCountEl = document.getElementById('container-count-badge')?.querySelector('span') || null;
+         const tcpCountEl = document.getElementById('tcp-count-badge')?.querySelector('span') || null;
+         const btnCreate = document.getElementById('btn-create-container');
+         const btnDestroy = document.getElementById('btn-destroy-container');
+         const btnToggleFeed = document.getElementById('btn-toggle-feed');
+         const feedToggleIcon = document.getElementById('feed-toggle-icon');
 
-      const extraTemplates = [
-        { name: 'k3s-worker-edge', image: 'registry.suse.com/rancher/k3s:v1.30', role: 'Worker' },
-        { name: 'cilium-ebpf-probe', image: 'quay.io/cilium/cilium:v1.15.4', role: 'eBPF' },
-        { name: 'longhorn-vol-mgr', image: 'registry.suse.com/longhorn/manager:1.6', role: 'Storage' },
-        { name: 'otel-collector', image: 'ghcr.io/open-telemetry/otelcol:0.98', role: 'Telemetry' },
-        { name: 'suse-edge-api', image: 'registry.suse.com/edge/api-server:2.4', role: 'Service' }
-      ];
+         const ebpfBucketMeta = {
+             openat: { probe: 'openat()', fill: '#30BA78', stroke: '#0C322C', type: 'tcp', sampleMeta: ['/etc/ssl/certs/ca-bundle.crt', '/var/run/secrets/token', '/app/config.yaml'] },
+             exec: { probe: 'exec()', fill: '#0C322C', stroke: '#30BA78', type: 'lifecycle', sampleMeta: ['/usr/bin/nginx -g daemon off;', '/bin/sh -c healthcheck', '/usr/local/bin/envoy'] },
+             create: { probe: 'create', fill: '#006D41', stroke: '#90EBCD', type: 'lifecycle', sampleMeta: ['clone3 · CLONE_NEWNET', 'cgroup_mkdir · pod_init'] },
+             tcp_io: { probe: 'tcp_sendmsg', fill: '#007345', stroke: '#30BA78', type: 'tcp', sampleMeta: ['sock_ops · ESTABLISHED', 'tcp_recvmsg · 1,420 B'] },
+             close: { probe: 'close()', fill: '#FE7C3F', stroke: '#0C322C', type: 'destroy', sampleMeta: ['tcp_close · FIN_WAIT_1', 'sched_process_exit · sig 15'] }
+         };
 
-      let containers = [...initialContainers];
-      let links = [...initialLinks];
-      let selectedId = 'c-gateway';
-      let newlyCreatedId = null;
-      let nextIpOctet = 35;
-      let templateIndex = 0;
-      let feedPaused = false;
+         function formatTimeNow() {
+             const now = new Date();
+             const pad = (n, l = 2) => String(n).padStart(l, '0');
+             return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}.${pad(now.getMilliseconds(), 3)}`;
+         }
 
-      const initialEvents = [
-        { probe: 'tc_ingress', src: '203.0.113.42', dst: '10.42.0.10:443', meta: 'WAN_IN · 1,840 B', time: '01:50:19.104', type: 'tcp' },
-        { probe: 'tc_egress', src: '10.42.0.14', dst: '198.51.100.8:443', meta: 'WAN_OUT · 920 B', time: '01:50:18.780', type: 'egress' },
-        { probe: 'tcp_sendmsg', src: '10.42.0.10', dst: '10.42.0.14:8080', meta: '1,420 B · pid 4821', time: '01:50:18.412', type: 'tcp' },
-        { probe: 'tcp_connect', src: '10.42.0.14', dst: '10.42.0.19:8443', meta: 'SYN_SENT · pid 5104', time: '01:50:17.904', type: 'tcp' },
-        { probe: 'sock_ops', src: '10.42.0.14', dst: '10.42.0.27:6379', meta: 'ESTABLISHED · 640 B', time: '01:50:16.755', type: 'tcp' },
-        { probe: 'tcp_sendmsg', src: '10.42.0.14', dst: '10.42.0.31:5432', meta: '2,048 B · pid 5109', time: '01:50:15.320', type: 'tcp' }
-      ];
+         function renderContainers() {
+             gridEl.innerHTML = '';
+             containers.forEach((c) => {
+                 const isSelected = c.id === selectedId;
+                 const card = document.createElement('div');
+                 card.setAttribute('role', 'button');
+                 card.setAttribute('tabindex', '0');
+                 card.setAttribute('data-component-id', c.isExternal ? 'card-external-network' : 'card-interactive-2');
+                 card.setAttribute('data-component-type', 'card');
+                 card.setAttribute('data-component-variant', c.isExternal ? 'filled' : 'interactive');
+                 card.setAttribute('data-container-id', c.id);
+                 card.style.left = `${c.x}px`;
+                 card.style.top = `${c.y}px`;
 
-      let events = [...initialEvents];
+                 if (c.isExternal) {
+                     card.className = [
+                         'absolute w-44 select-none rounded-md bg-pine-green text-light-on-primary p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green',
+                         isSelected ? 'border-2 border-jungle-green z-30' : 'border border-light-primary z-20'
+                     ].join(' ');
+                     card.innerHTML = `
+                         <header class="flex items-center justify-between gap-gutter-sm">
+                             <div class="flex items-center gap-gutter-xs min-w-0">
+                                 <span class="material-symbols-outlined text-jungle-green text-headline-md shrink-0" aria-hidden="true">public</span>
+                                 <h3 class="font-title text-title-md text-light-on-primary truncate" data-design-text-token="title-md">${c.name}</h3>
+                             </div>
+                         </header>
+                         <div class="flex flex-col gap-gutter-xs">
+                             <span class="font-mono text-mono-sm text-mint tabular-nums" data-design-text-token="mono-sm">${c.ip}</span>
+                             <p class="font-body text-body-sm text-light-on-primary" data-design-text-token="body-sm">${c.image}</p>
+                         </div>
+                         <footer class="pt-gutter-xs border-t border-light-primary flex items-center justify-between gap-gutter-sm">
+                             <span class="font-label text-label-sm text-mint" data-design-text-token="label-sm">WAN Boundary</span>
+                         </footer>
+                     `;
+                 } else {
+                     card.className = [
+                         'absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green',
+                         isSelected
+                         ? 'border-2 border-jungle-green z-30'
+                         : 'border border-light-outline-variant hover:border-jungle-green z-20',
+                         c.id === newlyCreatedId ? 'container-enter' : ''
+                     ].join(' ');
 
-      const gridEl = document.getElementById('container-grid');
-      const svgEl = document.getElementById('tcp-svg');
-      const stageEl = document.getElementById('topology-stage');
-      const feedListEl = document.getElementById('ebpf-feed-list');
-      const selectionStatusEl = document.getElementById('selection-status');
-      const containerCountEl = document.getElementById('container-count-badge')?.querySelector('span') || null;
-      const tcpCountEl = document.getElementById('tcp-count-badge')?.querySelector('span') || null;
-      const btnCreate = document.getElementById('btn-create-container');
-      const btnDestroy = document.getElementById('btn-destroy-container');
-      const btnToggleFeed = document.getElementById('btn-toggle-feed');
-      const feedToggleIcon = document.getElementById('feed-toggle-icon');
+                     card.innerHTML = `
+                         <header class="flex items-center justify-between gap-gutter-sm">
+                             <div class="flex items-center gap-gutter-xs min-w-0">
+                                 <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
+                                 <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">${c.name}</h3>
+                             </div>
+                             <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">${c.ip}</span>
+                         </header>
+                         <div class="flex flex-col gap-gutter-xs">
+                             <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">${c.image}</p>
+                         </div>
+                         <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
+                             <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">${c.role}</span>
+                         </footer>
+                     `;
+                 }
 
-      function formatTimeNow() {
-        const now = new Date();
-        const pad = (n, l = 2) => String(n).padStart(l, '0');
-        return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}.${pad(now.getMilliseconds(), 3)}`;
-      }
+                 let dragging = false;
+                 let moved = false;
+                 let startX = 0;
+                 let startY = 0;
+                 let origX = 0;
+                 let origY = 0;
 
-      function renderContainers() {
-        gridEl.innerHTML = '';
-        containers.forEach((c) => {
-          const isSelected = c.id === selectedId;
-          const card = document.createElement('div');
-          card.setAttribute('role', 'button');
-          card.setAttribute('tabindex', '0');
-          card.setAttribute('data-component-id', c.isExternal ? 'card-external-network' : 'card-interactive-2');
-          card.setAttribute('data-component-type', 'card');
-          card.setAttribute('data-component-variant', c.isExternal ? 'filled' : 'interactive');
-          card.setAttribute('data-container-id', c.id);
-          card.style.left = `${c.x}px`;
-          card.style.top = `${c.y}px`;
+                 card.addEventListener('pointerdown', (e) => {
+                     if (e.button !== 0) return;
+                     dragging = true;
+                     moved = false;
+                     startX = e.clientX;
+                     startY = e.clientY;
+                     origX = c.x;
+                     origY = c.y;
+                     card.setPointerCapture(e.pointerId);
+                 });
 
-          if (c.isExternal) {
-            card.className = [
-              'absolute w-44 select-none rounded-md bg-pine-green text-light-on-primary p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green',
-              isSelected ? 'border-2 border-jungle-green z-30' : 'border border-light-primary z-20'
-            ].join(' ');
-            card.innerHTML = `
-              <header class="flex items-center justify-between gap-gutter-sm">
-                <div class="flex items-center gap-gutter-xs min-w-0">
-                  <span class="material-symbols-outlined text-jungle-green text-headline-md shrink-0" aria-hidden="true">public</span>
-                  <h3 class="font-title text-title-md text-light-on-primary truncate" data-design-text-token="title-md">${c.name}</h3>
-                </div>
-              </header>
-              <div class="flex flex-col gap-gutter-xs">
-                <span class="font-mono text-mono-sm text-mint tabular-nums" data-design-text-token="mono-sm">${c.ip}</span>
-                <p class="font-body text-body-sm text-light-on-primary" data-design-text-token="body-sm">${c.image}</p>
-              </div>
-              <footer class="pt-gutter-xs border-t border-light-primary flex items-center justify-between gap-gutter-sm">
-                <span class="font-label text-label-sm text-mint" data-design-text-token="label-sm">WAN Boundary</span>
-              </footer>
-            `;
-          } else {
-            card.className = [
-              'absolute w-56 select-none rounded-md bg-light-surface-container-lowest p-gutter-md flex flex-col gap-gutter-sm cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-jungle-green',
-              isSelected
-                ? 'border-2 border-jungle-green z-30'
-                : 'border border-light-outline-variant hover:border-jungle-green z-20',
-              c.id === newlyCreatedId ? 'container-enter' : ''
-            ].join(' ');
+                 card.addEventListener('pointermove', (e) => {
+                     if (!dragging) return;
+                     const dx = e.clientX - startX;
+                     const dy = e.clientY - startY;
+                     if (Math.hypot(dx, dy) > 4) moved = true;
+                     if (!moved) return;
 
-            card.innerHTML = `
-              <header class="flex items-center justify-between gap-gutter-sm">
-                <div class="flex items-center gap-gutter-xs min-w-0">
-                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-jungle-green shrink-0" aria-hidden="true"></span>
-                  <h3 class="font-title text-title-md text-light-on-surface truncate" data-design-text-token="title-md">${c.name}</h3>
-                </div>
-                <span class="font-mono text-mono-sm text-light-secondary tabular-nums shrink-0" data-design-text-token="mono-sm">${c.ip}</span>
-              </header>
-              <div class="flex flex-col gap-gutter-xs">
-                <p class="font-mono text-mono-sm text-light-on-surface-variant break-words text-pretty" data-design-text-token="mono-sm">${c.image}</p>
-              </div>
-              <footer class="pt-gutter-xs border-t border-light-outline-variant flex items-center justify-between gap-gutter-sm">
-                <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">${c.role}</span>
-              </footer>
-            `;
-          }
+                     const stageRect = stageEl.getBoundingClientRect();
+                     const bucketsHeight = bucketsBarEl ? bucketsBarEl.offsetHeight : 0;
+                     const maxX = Math.max(16, stageRect.width - card.offsetWidth - 16);
+                     const maxY = Math.max(16, stageRect.height - card.offsetHeight - bucketsHeight - 12);
+                     c.x = Math.min(maxX, Math.max(16, origX + dx));
+                     c.y = Math.min(maxY, Math.max(16, origY + dy));
+                     card.style.left = `${c.x}px`;
+                     card.style.top = `${c.y}px`;
+                     drawTcpLines();
+                 });
 
-          let dragging = false;
-          let moved = false;
-          let startX = 0;
-          let startY = 0;
-          let origX = 0;
-          let origY = 0;
+                 card.addEventListener('pointerup', (e) => {
+                     if (!dragging) return;
+                     dragging = false;
+                     if (card.hasPointerCapture(e.pointerId)) {
+                         card.releasePointerCapture(e.pointerId);
+                     }
+                     if (!moved) {
+                         selectedId = c.id;
+                         renderAll();
+                     }
+                 });
 
-          card.addEventListener('pointerdown', (e) => {
-            if (e.button !== 0) return;
-            dragging = true;
-            moved = false;
-            startX = e.clientX;
-            startY = e.clientY;
-            origX = c.x;
-            origY = c.y;
-            card.setPointerCapture(e.pointerId);
-          });
+                 card.addEventListener('keydown', (e) => {
+                     if (e.key === 'Enter' || e.key === ' ') {
+                         e.preventDefault();
+                         selectedId = c.id;
+                         renderAll();
+                     }
+                 });
 
-          card.addEventListener('pointermove', (e) => {
-            if (!dragging) return;
-            const dx = e.clientX - startX;
-            const dy = e.clientY - startY;
-            if (Math.hypot(dx, dy) > 4) moved = true;
-            if (!moved) return;
+                 gridEl.appendChild(card);
+             });
 
-            const stageRect = stageEl.getBoundingClientRect();
-            const maxX = Math.max(16, stageRect.width - card.offsetWidth - 16);
-            const maxY = Math.max(16, stageRect.height - card.offsetHeight - 16);
-            c.x = Math.min(maxX, Math.max(16, origX + dx));
-            c.y = Math.min(maxY, Math.max(16, origY + dy));
-            card.style.left = `${c.x}px`;
-            card.style.top = `${c.y}px`;
-            drawTcpLines();
-          });
+             newlyCreatedId = null;
+             const clusterContainers = containers.filter((c) => !c.isExternal);
+             if (containerCountEl) containerCountEl.textContent = String(clusterContainers.length);
+             if (tcpCountEl) tcpCountEl.textContent = String(links.length);
 
-          card.addEventListener('pointerup', (e) => {
-            if (!dragging) return;
-            dragging = false;
-            if (card.hasPointerCapture(e.pointerId)) {
-              card.releasePointerCapture(e.pointerId);
-            }
-            if (!moved) {
-              selectedId = c.id;
-              renderAll();
-            }
-          });
+             const sel = containers.find((c) => c.id === selectedId);
+             if (sel) {
+                 if (selectionStatusEl) {
+                     selectionStatusEl.innerHTML = `Selected: <strong class="font-mono text-light-on-surface">${sel.name}</strong> (${sel.ip})`;
+                 }
+                 btnDestroy.disabled = sel.isExternal || clusterContainers.length <= 1;
+             } else {
+                 if (selectionStatusEl) {
+                     selectionStatusEl.textContent = 'Select a container to inspect or destroy';
+                 }
+                 btnDestroy.disabled = true;
+             }
+         }
 
-          card.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              selectedId = c.id;
-              renderAll();
-            }
-          });
+         function getRectEdgePoint(rect, stageRect, targetX, targetY) {
+             const cx = rect.left - stageRect.left + rect.width / 2;
+             const cy = rect.top - stageRect.top + rect.height / 2;
+             const dx = targetX - cx;
+             const dy = targetY - cy;
+             if (dx === 0 && dy === 0) return { x: cx, y: cy };
+             const hw = rect.width / 2 + 5;
+             const hh = rect.height / 2 + 5;
+             const scale = Math.min(
+                 dx !== 0 ? hw / Math.abs(dx) : Infinity,
+                 dy !== 0 ? hh / Math.abs(dy) : Infinity
+             );
+             return { x: cx + dx * scale, y: cy + dy * scale };
+         }
 
-          gridEl.appendChild(card);
-        });
+         function curveHitsObstacles(p1, ctrl, p2, obstacles) {
+             if (obstacles.length === 0) return false;
+             for (let i = 1; i <= 15; i++) {
+                 const t = i / 16;
+                 const mt = 1 - t;
+                 const x = mt * mt * p1.x + 2 * mt * t * ctrl.x + t * t * p2.x;
+                 const y = mt * mt * p1.y + 2 * mt * t * ctrl.y + t * t * p2.y;
+                 for (const box of obstacles) {
+                     if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) {
+                         return true;
+                     }
+                 }
+             }
+             return false;
+         }
 
-        newlyCreatedId = null;
-        const clusterContainers = containers.filter((c) => !c.isExternal);
-        if (containerCountEl) containerCountEl.textContent = String(clusterContainers.length);
-        if (tcpCountEl) tcpCountEl.textContent = String(links.length);
+         function drawTcpLines() {
+             const stageRect = stageEl.getBoundingClientRect();
+             svgEl.setAttribute('viewBox', `0 0 ${stageRect.width} ${stageRect.height}`);
+             svgEl.innerHTML = '';
 
-        const sel = containers.find((c) => c.id === selectedId);
-        if (sel) {
-          if (selectionStatusEl) {
-            selectionStatusEl.innerHTML = `Selected: <strong class="font-mono text-light-on-surface">${sel.name}</strong> (${sel.ip})`;
-          }
-          btnDestroy.disabled = sel.isExternal || clusterContainers.length <= 1;
-        } else {
-          if (selectionStatusEl) {
-            selectionStatusEl.textContent = 'Select a container to inspect or destroy';
-          }
-          btnDestroy.disabled = true;
-        }
-      }
+             const svgNS = 'http://www.w3.org/2000/svg';
+             const defs = document.createElementNS(svgNS, 'defs');
+             const marker = document.createElementNS(svgNS, 'marker');
+             marker.setAttribute('id', 'tcp-arrowhead');
+             marker.setAttribute('markerWidth', '8');
+             marker.setAttribute('markerHeight', '6');
+             marker.setAttribute('refX', '7');
+             marker.setAttribute('refY', '3');
+             marker.setAttribute('orient', 'auto');
+             const arrowPoly = document.createElementNS(svgNS, 'polygon');
+             arrowPoly.setAttribute('points', '0 0, 8 3, 0 6');
+             arrowPoly.setAttribute('fill', '#0C322C');
+             marker.appendChild(arrowPoly);
+             defs.appendChild(marker);
+             svgEl.appendChild(defs);
 
-      function getRectEdgePoint(rect, stageRect, targetX, targetY) {
-        const cx = rect.left - stageRect.left + rect.width / 2;
-        const cy = rect.top - stageRect.top + rect.height / 2;
-        const dx = targetX - cx;
-        const dy = targetY - cy;
-        if (dx === 0 && dy === 0) return { x: cx, y: cy };
-        const hw = rect.width / 2 + 5;
-        const hh = rect.height / 2 + 5;
-        const scale = Math.min(
-          dx !== 0 ? hw / Math.abs(dx) : Infinity,
-          dy !== 0 ? hh / Math.abs(dy) : Infinity
-        );
-        return { x: cx + dx * scale, y: cy + dy * scale };
-      }
+             const cardRects = {};
+             containers.forEach((c) => {
+                 const el = gridEl.querySelector(`[data-container-id="${c.id}"]`);
+                 if (el) cardRects[c.id] = el.getBoundingClientRect();
+             });
 
-      function curveHitsObstacles(p1, ctrl, p2, obstacles) {
-        if (obstacles.length === 0) return false;
-        for (let i = 1; i <= 15; i++) {
-          const t = i / 16;
-          const mt = 1 - t;
-          const x = mt * mt * p1.x + 2 * mt * t * ctrl.x + t * t * p2.x;
-          const y = mt * mt * p1.y + 2 * mt * t * ctrl.y + t * t * p2.y;
-          for (const box of obstacles) {
-            if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) {
-              return true;
-            }
-          }
-        }
-        return false;
-      }
+             links.forEach((link, idx) => {
+                 const r1 = cardRects[link.from];
+                 const r2 = cardRects[link.to];
+                 if (!r1 || !r2) return;
 
-      function drawTcpLines() {
-        const stageRect = stageEl.getBoundingClientRect();
-        svgEl.setAttribute('viewBox', `0 0 ${stageRect.width} ${stageRect.height}`);
-        svgEl.innerHTML = '';
+                 const c1x = r1.left - stageRect.left + r1.width / 2;
+                 const c1y = r1.top - stageRect.top + r1.height / 2;
+                 const c2x = r2.left - stageRect.left + r2.width / 2;
+                 const c2y = r2.top - stageRect.top + r2.height / 2;
 
-        const svgNS = 'http://www.w3.org/2000/svg';
-        const defs = document.createElementNS(svgNS, 'defs');
-        const marker = document.createElementNS(svgNS, 'marker');
-        marker.setAttribute('id', 'tcp-arrowhead');
-        marker.setAttribute('markerWidth', '8');
-        marker.setAttribute('markerHeight', '6');
-        marker.setAttribute('refX', '7');
-        marker.setAttribute('refY', '3');
-        marker.setAttribute('orient', 'auto');
-        const arrowPoly = document.createElementNS(svgNS, 'polygon');
-        arrowPoly.setAttribute('points', '0 0, 8 3, 0 6');
-        arrowPoly.setAttribute('fill', '#0C322C');
-        marker.appendChild(arrowPoly);
-        defs.appendChild(marker);
-        svgEl.appendChild(defs);
+                 const obstacles = containers
+                     .filter((c) => c.id !== link.from && c.id !== link.to && cardRects[c.id])
+                     .map((c) => {
+                         const r = cardRects[c.id];
+                         return {
+                             left: r.left - stageRect.left - 14,
+                             right: r.right - stageRect.left + 14,
+                             top: r.top - stageRect.top - 14,
+                             bottom: r.bottom - stageRect.top + 14
+                         };
+                     });
 
-        const cardRects = {};
-        containers.forEach((c) => {
-          const el = gridEl.querySelector(`[data-container-id="${c.id}"]`);
-          if (el) cardRects[c.id] = el.getBoundingClientRect();
-        });
+                 const dx = c2x - c1x;
+                 const dy = c2y - c1y;
+                 const len = Math.hypot(dx, dy) || 1;
+                 const nx = -dy / len;
+                 const ny = dx / len;
+                 const baseMidX = (c1x + c2x) / 2;
+                 const baseMidY = (c1y + c2y) / 2;
 
-        links.forEach((link, idx) => {
-          const r1 = cardRects[link.from];
-          const r2 = cardRects[link.to];
-          if (!r1 || !r2) return;
+                 const candidateOffsets = [0, 70, -70, 140, -140, 210, -210, 280, -280, 360, -360];
+                 let chosenP1 = getRectEdgePoint(r1, stageRect, c2x, c2y);
+                 let chosenP2 = getRectEdgePoint(r2, stageRect, c1x, c1y);
+                 let chosenCtrl = { x: baseMidX, y: baseMidY };
 
-          const c1x = r1.left - stageRect.left + r1.width / 2;
-          const c1y = r1.top - stageRect.top + r1.height / 2;
-          const c2x = r2.left - stageRect.left + r2.width / 2;
-          const c2y = r2.top - stageRect.top + r2.height / 2;
+                 for (const offset of candidateOffsets) {
+                     const ctrl = {
+                         x: baseMidX + nx * offset,
+                         y: baseMidY + ny * offset
+                     };
+                     const p1 = offset === 0
+                              ? getRectEdgePoint(r1, stageRect, c2x, c2y)
+                              : getRectEdgePoint(r1, stageRect, ctrl.x, ctrl.y);
+                     const p2 = offset === 0
+                              ? getRectEdgePoint(r2, stageRect, c1x, c1y)
+                              : getRectEdgePoint(r2, stageRect, ctrl.x, ctrl.y);
+                     if (!curveHitsObstacles(p1, ctrl, p2, obstacles)) {
+                         chosenP1 = p1;
+                         chosenP2 = p2;
+                         chosenCtrl = ctrl;
+                         break;
+                     }
+                 }
 
-          const obstacles = containers
-            .filter((c) => c.id !== link.from && c.id !== link.to && cardRects[c.id])
-            .map((c) => {
-              const r = cardRects[c.id];
-              return {
-                left: r.left - stageRect.left - 14,
-                right: r.right - stageRect.left + 14,
-                top: r.top - stageRect.top - 14,
-                bottom: r.bottom - stageRect.top + 14
-              };
-            });
+                 const pathId = `tcp-path-${idx}`;
+                 const path = document.createElementNS(svgNS, 'path');
+                 path.setAttribute('id', pathId);
+                 path.setAttribute('d', `M ${chosenP1.x} ${chosenP1.y} Q ${chosenCtrl.x} ${chosenCtrl.y} ${chosenP2.x} ${chosenP2.y}`);
+                 path.setAttribute('fill', 'none');
+                 path.setAttribute('stroke', '#30BA78');
+                 path.setAttribute('stroke-width', '2');
+                 path.setAttribute('marker-end', 'url(#tcp-arrowhead)');
+                 svgEl.appendChild(path);
 
-          const dx = c2x - c1x;
-          const dy = c2y - c1y;
-          const len = Math.hypot(dx, dy) || 1;
-          const nx = -dy / len;
-          const ny = dx / len;
-          const baseMidX = (c1x + c2x) / 2;
-          const baseMidY = (c1y + c2y) / 2;
+                 [0, -0.9].forEach((beginOffset) => {
+                     const packet = document.createElementNS(svgNS, 'circle');
+                     packet.setAttribute('r', '3.5');
+                     packet.setAttribute('fill', '#0C322C');
+                     packet.setAttribute('stroke', '#30BA78');
+                     packet.setAttribute('stroke-width', '1.5');
+                     packet.setAttribute('style', 'transform-box: fill-box; transform-origin: center;');
 
-          const candidateOffsets = [0, 70, -70, 140, -140, 210, -210, 280, -280, 360, -360];
-          let chosenP1 = getRectEdgePoint(r1, stageRect, c2x, c2y);
-          let chosenP2 = getRectEdgePoint(r2, stageRect, c1x, c1y);
-          let chosenCtrl = { x: baseMidX, y: baseMidY };
+                     const motion = document.createElementNS(svgNS, 'animateMotion');
+                     motion.setAttribute('dur', '1.8s');
+                     motion.setAttribute('repeatCount', 'indefinite');
+                     motion.setAttribute('begin', `${beginOffset}s`);
 
-          for (const offset of candidateOffsets) {
-            const ctrl = {
-              x: baseMidX + nx * offset,
-              y: baseMidY + ny * offset
-            };
-            const p1 = offset === 0
-              ? getRectEdgePoint(r1, stageRect, c2x, c2y)
-              : getRectEdgePoint(r1, stageRect, ctrl.x, ctrl.y);
-            const p2 = offset === 0
-              ? getRectEdgePoint(r2, stageRect, c1x, c1y)
-              : getRectEdgePoint(r2, stageRect, ctrl.x, ctrl.y);
-            if (!curveHitsObstacles(p1, ctrl, p2, obstacles)) {
-              chosenP1 = p1;
-              chosenP2 = p2;
-              chosenCtrl = ctrl;
-              break;
-            }
-          }
+                     const mpath = document.createElementNS(svgNS, 'mpath');
+                     mpath.setAttribute('href', `#${pathId}`);
+                     motion.appendChild(mpath);
+                     packet.appendChild(motion);
+                     svgEl.appendChild(packet);
+                 });
+             });
+         }
 
-          const pathId = `tcp-path-${idx}`;
-          const path = document.createElementNS(svgNS, 'path');
-          path.setAttribute('id', pathId);
-          path.setAttribute('d', `M ${chosenP1.x} ${chosenP1.y} Q ${chosenCtrl.x} ${chosenCtrl.y} ${chosenP2.x} ${chosenP2.y}`);
-          path.setAttribute('fill', 'none');
-          path.setAttribute('stroke', '#30BA78');
-          path.setAttribute('stroke-width', '2');
-          path.setAttribute('marker-end', 'url(#tcp-arrowhead)');
-          svgEl.appendChild(path);
+         function renderFeed() {
+             feedListEl.innerHTML = '';
+             events.slice(0, 12).forEach((ev) => {
+                 const li = document.createElement('li');
+                 li.className = 'px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs';
+                 const badgeColor = ev.type === 'destroy'
+                                  ? 'text-light-error'
+                                  : ev.type === 'lifecycle'
+                                  ? 'text-pine-green'
+                                  : 'text-light-secondary';
 
-          [0, -0.9].forEach((beginOffset) => {
-            const packet = document.createElementNS(svgNS, 'circle');
-            packet.setAttribute('r', '3.5');
-            packet.setAttribute('fill', '#0C322C');
-            packet.setAttribute('stroke', '#30BA78');
-            packet.setAttribute('stroke-width', '1.5');
-            packet.setAttribute('style', 'transform-box: fill-box; transform-origin: center;');
+                 li.innerHTML = `
+                     <div class="flex items-center justify-between gap-gutter-sm">
+                         <span class="font-mono text-mono-sm ${badgeColor}" data-design-text-token="mono-sm">${ev.probe}</span>
+                         <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">${ev.time}</span>
+                     </div>
+                     <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">${ev.src} → ${ev.dst}</span>
+                     <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">${ev.meta}</span>
+                 `;
+                 feedListEl.appendChild(li);
+             });
+         }
 
-            const motion = document.createElementNS(svgNS, 'animateMotion');
-            motion.setAttribute('dur', '1.8s');
-            motion.setAttribute('repeatCount', 'indefinite');
-            motion.setAttribute('begin', `${beginOffset}s`);
+         function renderAll() {
+             renderContainers();
+             renderFeed();
+             requestAnimationFrame(drawTcpLines);
+         }
 
-            const mpath = document.createElementNS(svgNS, 'mpath');
-            mpath.setAttribute('href', `#${pathId}`);
-            motion.appendChild(mpath);
-            packet.appendChild(motion);
-            svgEl.appendChild(packet);
-          });
-        });
-      }
+         function findOpenPosition() {
+             const stageRect = stageEl.getBoundingClientRect();
+             const cols = Math.max(1, Math.floor((stageRect.width - 48) / 268));
+             for (let row = 0; row < 6; row++) {
+                 for (let col = 0; col < cols; col++) {
+                     const x = 24 + col * 268;
+                     const y = 36 + row * 154;
+                     const overlaps = containers.some((c) => Math.abs(c.x - x) < 220 && Math.abs(c.y - y) < 120);
+                     if (!overlaps) return { x, y };
+                 }
+             }
+             return { x: 24 + (containers.length % 3) * 268, y: 36 + Math.floor(containers.length / 3) * 154 };
+         }
 
-      function renderFeed() {
-        feedListEl.innerHTML = '';
-        events.slice(0, 12).forEach((ev) => {
-          const li = document.createElement('li');
-          li.className = 'px-gutter-md py-gutter-sm flex flex-col gap-gutter-xs';
-          const badgeColor = ev.type === 'destroy'
-            ? 'text-light-error'
-            : ev.type === 'lifecycle'
-              ? 'text-pine-green'
-              : 'text-light-secondary';
+         btnCreate.addEventListener('click', () => {
+             const tpl = extraTemplates[templateIndex % extraTemplates.length];
+             templateIndex += 1;
+             const newId = `c-dyn-${Date.now()}`;
+             const ip = `10.42.0.${nextIpOctet++}`;
+             const suffix = templateIndex;
+             const pos = findOpenPosition();
+             const newContainer = {
+                 id: newId,
+                 name: `${tpl.name}-${suffix}`,
+                 ip,
+                 image: tpl.image,
+                 role: tpl.role,
+                 x: pos.x,
+                 y: pos.y
+             };
 
-          li.innerHTML = `
-            <div class="flex items-center justify-between gap-gutter-sm">
-              <span class="font-mono text-mono-sm ${badgeColor}" data-design-text-token="mono-sm">${ev.probe}</span>
-              <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">${ev.time}</span>
-            </div>
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">${ev.src} → ${ev.dst}</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">${ev.meta}</span>
-          `;
-          feedListEl.appendChild(li);
-        });
-      }
+             const target = containers.find((c) => c.id === selectedId && !c.isExternal) || containers.find((c) => !c.isExternal);
+             containers.push(newContainer);
+             if (target) {
+                 links.push({ from: target.id, to: newId, port: ':8080', direction: 'tcp' });
+             }
+             selectedId = newId;
+             newlyCreatedId = newId;
 
-      function renderAll() {
-        renderContainers();
-        renderFeed();
-        requestAnimationFrame(drawTcpLines);
-      }
+             events.unshift({
+                 probe: 'tcp_connect',
+                 src: target ? target.ip : '10.42.0.1',
+                 dst: `${ip}:8080`,
+                 meta: `container_start · ${newContainer.name}`,
+                 time: formatTimeNow(),
+                 type: 'lifecycle'
+             });
 
-      function findOpenPosition() {
-        const stageRect = stageEl.getBoundingClientRect();
-        const cols = Math.max(1, Math.floor((stageRect.width - 48) / 268));
-        for (let row = 0; row < 6; row++) {
-          for (let col = 0; col < cols; col++) {
-            const x = 24 + col * 268;
-            const y = 36 + row * 154;
-            const overlaps = containers.some((c) => Math.abs(c.x - x) < 220 && Math.abs(c.y - y) < 120);
-            if (!overlaps) return { x, y };
-          }
-        }
-        return { x: 24 + (containers.length % 3) * 268, y: 36 + Math.floor(containers.length / 3) * 154 };
-      }
+             renderAll();
+             requestAnimationFrame(() => spawnEbpfDot('create', newId));
+         });
 
-      btnCreate.addEventListener('click', () => {
-        const tpl = extraTemplates[templateIndex % extraTemplates.length];
-        templateIndex += 1;
-        const newId = `c-dyn-${Date.now()}`;
-        const ip = `10.42.0.${nextIpOctet++}`;
-        const suffix = templateIndex;
-        const pos = findOpenPosition();
-        const newContainer = {
-          id: newId,
-          name: `${tpl.name}-${suffix}`,
-          ip,
-          image: tpl.image,
-          role: tpl.role,
-          x: pos.x,
-          y: pos.y
-        };
+         btnDestroy.addEventListener('click', () => {
+             const clusterContainers = containers.filter((c) => !c.isExternal);
+             if (clusterContainers.length <= 1 || !selectedId) return;
+             const victimId = selectedId;
+             const victim = containers.find((c) => c.id === victimId);
+             if (!victim || victim.isExternal) return;
 
-        const target = containers.find((c) => c.id === selectedId && !c.isExternal) || containers.find((c) => !c.isExternal);
-        containers.push(newContainer);
-        if (target) {
-          links.push({ from: target.id, to: newId, port: ':8080', direction: 'tcp' });
-        }
-        selectedId = newId;
-        newlyCreatedId = newId;
+             spawnEbpfDot('close', victimId);
+             const victimEl = gridEl.querySelector(`[data-container-id="${victimId}"]`);
+             const finalizeDestroy = () => {
+                 containers = containers.filter((c) => c.id !== victimId);
+                 links = links.filter((l) => l.from !== victimId && l.to !== victimId);
+                 selectedId = containers.find((c) => !c.isExternal)?.id || null;
 
-        events.unshift({
-          probe: 'tcp_connect',
-          src: target ? target.ip : '10.42.0.1',
-          dst: `${ip}:8080`,
-          meta: `container_start · ${newContainer.name}`,
-          time: formatTimeNow(),
-          type: 'lifecycle'
-        });
+                 events.unshift({
+                     probe: 'tcp_close',
+                     src: victim.ip,
+                     dst: 'FIN_WAIT_1',
+                     meta: `container_destroy · ${victim.name}`,
+                     time: formatTimeNow(),
+                     type: 'destroy'
+                 });
 
-        renderAll();
-      });
+                 renderAll();
+             };
 
-      btnDestroy.addEventListener('click', () => {
-        const clusterContainers = containers.filter((c) => !c.isExternal);
-        if (clusterContainers.length <= 1 || !selectedId) return;
-        const victimId = selectedId;
-        const victim = containers.find((c) => c.id === victimId);
-        if (!victim || victim.isExternal) return;
+             if (victimEl) {
+                 btnDestroy.disabled = true;
+                 victimEl.classList.add('container-exit');
+                 setTimeout(finalizeDestroy, 180);
+             } else {
+                 finalizeDestroy();
+             }
+         });
 
-        const victimEl = gridEl.querySelector(`[data-container-id="${victimId}"]`);
-        const finalizeDestroy = () => {
-          containers = containers.filter((c) => c.id !== victimId);
-          links = links.filter((l) => l.from !== victimId && l.to !== victimId);
-          selectedId = containers.find((c) => !c.isExternal)?.id || null;
+         btnToggleFeed.addEventListener('click', () => {
+             feedPaused = !feedPaused;
+             feedToggleIcon.textContent = feedPaused ? 'play_arrow' : 'pause';
+             btnToggleFeed.setAttribute('aria-label', feedPaused ? 'Resume eBPF feed' : 'Pause eBPF feed');
+         });
 
-          events.unshift({
-            probe: 'tcp_close',
-            src: victim.ip,
-            dst: 'FIN_WAIT_1',
-            meta: `container_destroy · ${victim.name}`,
-            time: formatTimeNow(),
-            type: 'destroy'
-          });
+         function spawnEbpfDot(bucketId, targetContainerId) {
+             if (!dotsSvgEl || !bucketsBarEl) return;
+             const bucketEl = bucketsBarEl.querySelector(`[data-ebpf-bucket="${bucketId}"]`);
+             const cardEl = gridEl.querySelector(`[data-container-id="${targetContainerId}"]`);
+             const meta = ebpfBucketMeta[bucketId] || ebpfBucketMeta.openat;
+             if (!bucketEl || !cardEl) return;
 
-          renderAll();
-        };
+             const stageRect = stageEl.getBoundingClientRect();
+             if (stageRect.width === 0 || stageRect.height === 0) return;
+             dotsSvgEl.setAttribute('viewBox', `0 0 ${stageRect.width} ${stageRect.height}`);
 
-        if (victimEl) {
-          btnDestroy.disabled = true;
-          victimEl.classList.add('container-exit');
-          setTimeout(finalizeDestroy, 180);
-        } else {
-          finalizeDestroy();
-        }
-      });
+             const bRect = bucketEl.getBoundingClientRect();
+             const cRect = cardEl.getBoundingClientRect();
 
-      btnToggleFeed.addEventListener('click', () => {
-        feedPaused = !feedPaused;
-        feedToggleIcon.textContent = feedPaused ? 'play_arrow' : 'pause';
-        btnToggleFeed.setAttribute('aria-label', feedPaused ? 'Resume eBPF feed' : 'Pause eBPF feed');
-      });
+             const startX = bRect.left - stageRect.left + bRect.width / 2;
+             const startY = bRect.top - stageRect.top + 2;
+             const endX = cRect.left - stageRect.left + cRect.width / 2;
+             const endY = cRect.bottom - stageRect.top - 6;
 
-      setInterval(() => {
-        if (feedPaused || links.length === 0) return;
-        const link = links[Math.floor(Math.random() * links.length)];
-        const fromC = containers.find((c) => c.id === link.from);
-        const toC = containers.find((c) => c.id === link.to);
-        if (!fromC || !toC) return;
+             const midX = (startX + endX) / 2 + (startX < endX ? -28 : 28);
+             const midY = Math.min(startY, endY) - Math.max(40, Math.abs(startY - endY) * 0.25);
 
-        const probes = ['tcp_sendmsg', 'tcp_recvmsg', 'sock_ops'];
-        const probe = probes[Math.floor(Math.random() * probes.length)];
-        const bytes = Math.floor(Math.random() * 2400) + 128;
-        const pid = 4800 + Math.floor(Math.random() * 400);
+             bucketEl.classList.remove('bucket-active');
+             void bucketEl.offsetWidth;
+             bucketEl.classList.add('bucket-active');
 
-        events.unshift({
-          probe,
-          src: fromC.ip,
-          dst: `${toC.ip}${link.port.split(' ').pop()}`,
-          meta: `${bytes.toLocaleString()} B · pid ${pid}`,
-          time: formatTimeNow(),
-          type: 'tcp'
-        });
-        if (events.length > 24) events.pop();
-        renderFeed();
-      }, 2800);
+             const svgNS = 'http://www.w3.org/2000/svg';
+             const tail = document.createElementNS(svgNS, 'path');
+             tail.setAttribute('fill', 'none');
+             tail.setAttribute('stroke', meta.fill);
+             tail.setAttribute('stroke-width', '3');
+             tail.setAttribute('stroke-linecap', 'round');
+             tail.setAttribute('opacity', '0.55');
 
-      window.addEventListener('resize', drawTcpLines);
-      renderAll();
-    })();
-  </script>
+             const dot = document.createElementNS(svgNS, 'circle');
+             dot.setAttribute('r', '4.5');
+             dot.setAttribute('fill', meta.fill);
+             dot.setAttribute('stroke', meta.stroke);
+             dot.setAttribute('stroke-width', '1.5');
+             dot.setAttribute('cx', String(startX));
+             dot.setAttribute('cy', String(startY));
+
+             const halo = document.createElementNS(svgNS, 'circle');
+             halo.setAttribute('r', '8');
+             halo.setAttribute('fill', 'none');
+             halo.setAttribute('stroke', meta.fill);
+             halo.setAttribute('stroke-width', '1.5');
+             halo.setAttribute('opacity', '0.45');
+             halo.setAttribute('cx', String(startX));
+             halo.setAttribute('cy', String(startY));
+
+             dotsSvgEl.appendChild(tail);
+             dotsSvgEl.appendChild(halo);
+             dotsSvgEl.appendChild(dot);
+
+             const duration = 820;
+             const tailSpan = 0.22;
+             const startTime = performance.now();
+
+             function bezierPoint(u) {
+                 const mu = 1 - u;
+                 return {
+                     x: mu * mu * startX + 2 * mu * u * midX + u * u * endX,
+                     y: mu * mu * startY + 2 * mu * u * midY + u * u * endY
+                 };
+             }
+
+             function step(now) {
+                 const rawT = Math.min(1, (now - startTime) / duration);
+                 const t = 1 - Math.pow(1 - rawT, 2.2);
+                 const head = bezierPoint(t);
+
+                 const tStart = Math.max(0, t - tailSpan);
+                 const segments = 6;
+                 let d = '';
+                 for (let i = 0; i <= segments; i++) {
+                     const u = tStart + (t - tStart) * (i / segments);
+                     const pt = bezierPoint(u);
+                     d += `${i === 0 ? 'M' : ' L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`;
+                 }
+                 tail.setAttribute('d', d);
+                 tail.setAttribute('opacity', String(0.6 * (1 - rawT * 0.35)));
+
+                 dot.setAttribute('cx', String(head.x));
+                 dot.setAttribute('cy', String(head.y));
+                 halo.setAttribute('cx', String(head.x));
+                 halo.setAttribute('cy', String(head.y));
+                 halo.setAttribute('r', String(7 + rawT * 4));
+                 halo.setAttribute('opacity', String((1 - rawT) * 0.55));
+
+                 if (rawT < 1) {
+                     requestAnimationFrame(step);
+                 } else {
+                     tail.remove();
+                     dot.remove();
+                     halo.remove();
+                 }
+             }
+
+             requestAnimationFrame(step);
+         }
+
+         if (bucketsBarEl) {
+             bucketsBarEl.querySelectorAll('[data-ebpf-bucket]').forEach((btn) => {
+                 btn.addEventListener('click', () => {
+                     const bucketId = btn.getAttribute('data-ebpf-bucket');
+                     const target = containers.find((c) => c.id === selectedId && !c.isExternal) || containers.find((c) => !c.isExternal);
+                     if (!target || !bucketId) return;
+                     const meta = ebpfBucketMeta[bucketId] || ebpfBucketMeta.openat;
+                     const detail = meta.sampleMeta[Math.floor(Math.random() * meta.sampleMeta.length)];
+                     const pid = 4800 + Math.floor(Math.random() * 400);
+
+                     spawnEbpfDot(bucketId, target.id);
+                     events.unshift({
+                         probe: meta.probe,
+                         src: target.name,
+                         dst: target.ip,
+                         meta: `${detail} · pid ${pid}`,
+                         time: formatTimeNow(),
+                         type: meta.type
+                     });
+                     if (events.length > 24) events.pop();
+                     renderFeed();
+                 });
+             });
+         }
+
+         setInterval(() => {
+             if (feedPaused || containers.length === 0) return;
+             const clusterContainers = containers.filter((c) => !c.isExternal);
+             if (clusterContainers.length === 0) return;
+
+             const roll = Math.random();
+             if (roll < 0.55 && links.length > 0) {
+                 const link = links[Math.floor(Math.random() * links.length)];
+                 const fromC = containers.find((c) => c.id === link.from);
+                 const toC = containers.find((c) => c.id === link.to);
+                 if (!fromC || !toC) return;
+
+                 const probes = ['tcp_sendmsg', 'tcp_recvmsg', 'sock_ops'];
+                 const probe = probes[Math.floor(Math.random() * probes.length)];
+                 const bytes = Math.floor(Math.random() * 2400) + 128;
+                 const pid = 4800 + Math.floor(Math.random() * 400);
+
+                 const targetCard = toC.isExternal ? fromC : toC;
+                 spawnEbpfDot('tcp_io', targetCard.id);
+
+                 events.unshift({
+                     probe,
+                     src: fromC.ip,
+                     dst: `${toC.ip}${link.port.split(' ').pop()}`,
+                     meta: `${bytes.toLocaleString()} B · pid ${pid}`,
+                     time: formatTimeNow(),
+                     type: 'tcp'
+                 });
+             } else {
+                 const syscallBuckets = ['openat', 'exec'];
+                 const bucketId = syscallBuckets[Math.floor(Math.random() * syscallBuckets.length)];
+                 const target = clusterContainers[Math.floor(Math.random() * clusterContainers.length)];
+                 const meta = ebpfBucketMeta[bucketId];
+                 const detail = meta.sampleMeta[Math.floor(Math.random() * meta.sampleMeta.length)];
+                 const pid = 4800 + Math.floor(Math.random() * 400);
+
+                 spawnEbpfDot(bucketId, target.id);
+
+                 events.unshift({
+                     probe: meta.probe,
+                     src: target.name,
+                     dst: target.ip,
+                     meta: `${detail} · pid ${pid}`,
+                     time: formatTimeNow(),
+                     type: meta.type
+                 });
+             }
+
+             if (events.length > 24) events.pop();
+             renderFeed();
+         }, 1900);
+
+         window.addEventListener('resize', drawTcpLines);
+         renderAll();
+         setTimeout(() => spawnEbpfDot('openat', 'c-ingress'), 300);
+         setTimeout(() => spawnEbpfDot('exec', 'c-gateway'), 700);
+     })();
+    </script>
 
 
 </body></html>

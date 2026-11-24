@@ -21,6 +21,11 @@ internet. Thus the frontend is assumed to be the only user of the API.
 Backend:
 - container lifecycle and traffic tracing with [inspector gadget](https://inspektor-gadget.io/)
 - python with aiohttp
+- eBPF used via ig for container events:
+  * TCP traffic
+  * container create, container delete
+  * fopen/openat
+  * exec
 - everything bundled in a container image, either using SLE BCI or openSUSE Tumbleweed
 - backend serves API with:
   /events => websocket stream
