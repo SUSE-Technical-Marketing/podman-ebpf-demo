@@ -2,16 +2,16 @@
 
 ## Principles & Offline Assets
 
-- **Vanilla JS only**: Four small ES modules (`app.js`, `api.js`, `topology.js`, `feed.js`), no build step, no external JS/CSS frameworks.
-- **Zero frontend config or i18n logic**: Bilingual text and template `<option>`s are server-rendered into `index.html`; dynamic strings arrive pre-formatted from the backend.
-- **Offline assets**: Pure CSS using SUSE brand custom properties, inline SVGs for icons and the SUSE chameleon logo, and a small subsetted OFL Noto Sans JP `.woff2` bundled in `frontend/fonts/` (paired with `lang="ja"` on secondary spans so CJK renders reliably on minimal SLE kiosks).
-- **Safe DOM updates**: All dynamic text is written with `textContent` (never `innerHTML`).
+- **Vanilla JS only**: Small ES modules (`app.js`, `api.js`, `topology.js`, `feed.js`), no build step, no external JS/CSS frameworks.
+- **No frontend config or i18n logic**: Bilingual labels and template `<option>` elements are server-rendered into `index.html`; dynamic labels arrive pre-formatted from the backend.
+- **Offline assets**: Pure CSS using SUSE brand custom properties, inline SVGs for icons and the SUSE logo, and a subsetted OFL Noto Sans JP `.woff2` font in `frontend/fonts/` paired with `lang="ja"` on secondary spans for reliable CJK rendering.
+- **Safe DOM updates**: Dynamic text uses `textContent` (never `innerHTML`).
 
 ## SUSE Color Tokens (`frontend/styles.css`)
 
 | Token | Hex | Usage |
 | :--- | :--- | :--- |
-| Pine | `#0c322c` | Top header, `Internet` card, arrowheads |
+| Pine | `#0c322c` | Header, `Internet` card, arrowheads |
 | Jungle | `#30ba78` | Active status dots, internal TCP arrows, `openat` / `create` accents, primary button |
 | Mint | `#90ebcd` | Header secondary text & subtle accents |
 | Fog / White | `#efefef` / `#ffffff` | Stage background & container cards |
@@ -21,40 +21,38 @@
 
 ## Layout
 
-- **Top Header (Pine)**: SUSE logo, bilingual title/subtitle, live WebSocket/probe status dot, active container count.
-- **Left Workspace (~68% width)**:
-  - **Topology Stage**: Layered container cards above an SVG edge layer (`<g id="edges">`), TCP packet layer (`<g id="packets">`), and eBPF comet layer (`<g id="ebpf-dots">`).
-  - **Bottom eBPF Sources Bar** (pinned inside bottom of stage): 5 live source badges—`openat()`, `exec()`, `create`, `tcp`, `delete/close`—acting as visual launch origins for incoming eBPF events.
+- **Top Header (Pine)**: SUSE logo, bilingual title/subtitle, live probe/WebSocket status dot, active container count.
+- **Left Workspace**:
+  - **Topology Stage**: Draggable container cards layered with SVG groups for TCP arrows (`edges`), TCP packet dots (`packets`), and eBPF event comets (`ebpf-dots`).
+  - **Bottom eBPF Sources Bar** (inside stage bottom): 5 live source badges—`openat()`, `exec()`, `create`, `tcp`, `delete/close`—acting as visual launch origins for incoming eBPF events.
   - **Lifecycle Controls Bar**: Server-rendered template `<select>`, **Create Container**, **Destroy Container** (enabled for any selected non-Internet container), and **Reset Demo**.
-- **Right Sidebar (~32% width)**: Rolling 50-item eBPF event feed with Pause/Resume toggle.
+- **Right Sidebar**: Bounded rolling eBPF event feed with Pause/Resume toggle.
 
 ## Container Cards & Positioning (`topology.js`)
 
-- **Patched in place**: Cards are created/updated/removed by `data-container-id` rather than wiping `innerHTML`, preserving active drags and CSS enter/exit transitions.
+- **In-place patching**: Cards are created, updated, and removed by `data-container-id`, preserving active drags and enter/exit transitions.
 - **Card content**: Status dot, container name, IP address, image name, and server-translated role label.
-- **Stable positioning (no jarring reshuffles)**:
-  - Core containers receive a deterministic left-to-right initial layout (`Internet` on left; `traffic-gen` -> `api-gateway` -> `valkey-queue` / `postgres-db` -> `image-worker-1`), positioned clear of the bottom eBPF Sources bar.
+- **Stable positioning**:
+  - Core containers start in a deterministic left-to-right layout (`Internet` on the left, then `traffic-gen` -> `api-gateway` -> `valkey-queue` / `postgres-db` -> `image-worker-1`) clear of the bottom eBPF Sources bar.
   - Deleting a container leaves remaining cards in place and frees its slot.
-  - New containers are placed in the best non-overlapping grid slot scored by proximity to existing peers using measured post-render card dimensions (handles taller bilingual cards cleanly).
-  - Any card can be dragged freely (clamped above the eBPF Sources bar); dragged positions stay pinned. Window resize gently clamps out-of-bounds cards.
+  - New containers are placed in the best non-overlapping open slot near their peers using measured post-render card bounds.
+  - Users can drag any card freely (clamped above the eBPF Sources bar); dragged positions stay pinned, and window resizes clamp out-of-bounds cards into view.
 
 ## TCP Arrows & Packet Animation (`topology.js`)
 
-- **Non-intersecting arrows**: Directed quadratic Bézier paths anchored at card edges with arrowheads. Opposite-direction links (`A -> B` and `B -> A`) use opposite normal signs. Candidate offsets (`0, ±70, ±140, ±210, ±280, ±360`) are tested against padded bounding boxes of all other cards; the first clear arc (or the one intersecting fewest boxes if crowded) is chosen.
-- **Event-driven packet dots**: When `WS /traffic` delivers a `packet` message, spawn 1–3 SVG `<circle>` elements (log-scaled by bytes) staggered smoothly across the next 1s window on `<g id="packets">`. Dots advance via `requestAnimationFrame` using parametric `t ∈ [0, 1]` along the current path so dragging a card mid-flight stays smooth. Cap concurrent dots per edge (max 4) and drop new dots while `document.hidden`.
+- **Non-intersecting arrows**: Directed quadratic Bézier paths anchored at card edges with arrowheads. Opposite-direction edges use opposite arc sides. Candidate normal offsets are tested against padded bounding boxes of other cards, choosing the first clear arc (or the one crossing fewest boxes when crowded).
+- **Event-driven packet dots**: Each `WS /traffic` `packet` message spawns SVG `<circle>` dots (scaled logarithmically by bytes, staggered across the interval) animated via `requestAnimationFrame` using parametric `t ∈ [0, 1]` along the live path so card drags keep dots attached. Concurrent dots per edge are capped and skipped while `document.hidden`.
 
 ## eBPF Event Comet Dots (`topology.js`)
 
-Inspired by `code.html`, refined for directness and visual polish:
-
-- Whenever `WS /events` delivers an eBPF event with `category` (`openat`, `exec`, `create`, `tcp`, `delete`) and `container_id`:
-  1. Pulse the matching source badge in the bottom eBPF Sources bar.
-  2. Launch a colored dot along a **direct path** (straight line or subtle ~10px curve, never overshooting above the card) from the source badge to the target container card (~550ms ease-out).
-  3. Render a **tapered comet tail**—a sleek SVG teardrop/wedge polygon filled with a `<linearGradient>` fading from full SUSE category color at the head to `opacity: 0` at the tail tip—instead of a flat-width stroke.
-  4. Trigger a brief, subtle highlight on the target card's border upon arrival, then remove the SVG elements cleanly.
-- Rate-cap concurrent comets per `(category, container_id)` and skip while `document.hidden`.
+- When `WS /events` delivers an eBPF event with `category` (`openat`, `exec`, `create`, `tcp`, `delete`) and `container_id`:
+  1. Pulses the matching source badge in the bottom eBPF Sources bar.
+  2. Launches a colored dot along a direct path (straight or slight curve, never overshooting above the card) from the source badge to the target container card.
+  3. Draws a tapered comet tail (an SVG teardrop/wedge polygon with a `<linearGradient>` fading from category color at the head to transparent at the tip).
+  4. Briefly highlights the target card's border on arrival and removes the SVG nodes on completion.
+- Rate-capped per `(category, container_id)` and skipped while `document.hidden`.
 
 ## Feed & Reconnect (`feed.js`, `api.js`)
 
-- Feed prepends formatted entries (probe, timestamp, `src -> dst`, metadata) color-coded by category, capped at 50 DOM nodes, with Pause/Resume.
-- `api.js` reconnects both WebSockets with exponential backoff on disconnect, updating the header status indicator and rehydrating full state from each socket's initial `snapshot` message.
+- The feed prepends color-coded entries (probe, timestamp, `src -> dst`, metadata), caps DOM length, and supports Pause/Resume.
+- `api.js` reconnects both WebSockets with backoff, reflects connection state in the header badge, and rehydrates from each socket's initial `snapshot`.
