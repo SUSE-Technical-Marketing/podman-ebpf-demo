@@ -43,7 +43,7 @@ class State:
         self.history = deque(maxlen=history)
         self.subnet = None
         self._throttled: dict[tuple[str, str], float] = {}
-        self._last_feed: float | None = None
+        self._last_feed: dict[str, float] = {}
 
     # --- inventory ---------------------------------------------------------
 
@@ -128,13 +128,17 @@ class State:
         cid = runtime.get("containerId")
         mntns = event.get("mntns_id") or (event.get("proc") or {}).get("mntns_id")
         if cid in self.containers:
+            if self.containers[cid].role == "internet":
+                return None
             inode = mntns or _stat_mntns(self.host_root,
                                          runtime.get("containerPid"))
             if inode:
                 self.mntns_index[int(inode)] = cid
             return cid
         if mntns:
-            return self.mntns_index.get(int(mntns))
+            cid = self.mntns_index.get(int(mntns))
+            if cid and cid in self.containers and self.containers[cid].role != "internet":
+                return cid
         return None
 
     # --- TCP ---------------------------------------------------------------
@@ -225,8 +229,10 @@ class State:
         if container is None and name is None:
             return None
         if category not in ("create", "delete"):
-            if (self.feed_gap and self._last_feed is not None
-                    and ts - self._last_feed < self.feed_gap):
+            gap = (self.feed_gap * 3 if category in ("tcp", "close")
+                   else self.feed_gap)
+            last_cat = self._last_feed.get(category)
+            if gap and last_cat is not None and ts - last_cat < gap:
                 return None
             if self.throttle:
                 key = (category, container_id)
@@ -234,7 +240,8 @@ class State:
                 if last is not None and ts - last < self.throttle:
                     return None
                 self._throttled[key] = ts
-            self._last_feed = ts
+            if gap:
+                self._last_feed[category] = ts
         payload = {
             "type": "ebpf",
             "category": category,

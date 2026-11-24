@@ -71,9 +71,9 @@ class Settings:
         default_factory=lambda: Path(__file__).resolve().parent.parent / "frontend")
     # Minimum gap between two feed entries of the same (category, container).
     throttle: float = 0.8
-    # ...and between any two entries, so the stream stays readable however
-    # many containers and categories are active. Tests disable both.
-    feed_gap: float = 0.3
+    # Per-category minimum gap (tcp/close use 3x) so the stream stays readable
+    # and balanced across syscalls and TCP events. Tests disable both.
+    feed_gap: float = 0.5
     # An edge disappears after this long without a top_tcp tick.
     edge_ttl: float = 5.0
     # Tests drive the parsers directly instead of spawning ig.

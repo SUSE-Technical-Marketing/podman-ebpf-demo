@@ -49,17 +49,26 @@ def test_feed_throttle():
 
     # Monotonic progression from 100.0.
     assert state.feed("openat", c1.id, 100.0, meta="a")
-    # Different category inside global feed_gap (0.3s) is dropped.
-    assert state.feed("exec", c1.id, 100.2, meta="b") is None
+    # Different category is not starved by another category's feed_gap.
+    assert state.feed("exec", c1.id, 100.05, meta="b")
+    # Same category on another container inside its per-category feed_gap (0.3s) is dropped.
+    assert state.feed("openat", c2.id, 100.2, meta="drop") is None
     # Lifecycle categories bypass both feed_gap and throttle without shifting _last_feed.
     assert state.feed("create", c1.id, 100.2, meta="img")
     assert state.feed("delete", c1.id, 100.2, meta="img")
-    # Second container accepted after feed_gap (100.4 - 100.0 >= 0.3).
+    # Second container accepted after category feed_gap (100.4 - 100.0 >= 0.3).
     assert state.feed("openat", c2.id, 100.4, meta="c")
     # First container still inside its per-key throttle (100.7 - 100.0 < 0.8).
     assert state.feed("openat", c1.id, 100.7, meta="d") is None
     # Accepted once both per-key throttle (>= 100.8) and feed_gap (>= 100.7) elapsed.
     assert state.feed("openat", c1.id, 100.85, meta="e")
+    # tcp and close use 3x feed_gap (0.9s) so high-frequency TCP does not drown syscalls.
+    assert state.feed("tcp", c1.id, 100.0, meta="t1")
+    assert state.feed("tcp", c2.id, 100.5, meta="t2") is None
+    assert state.feed("tcp", c2.id, 100.95, meta="t3")
+    assert state.feed("close", c1.id, 100.0, meta="cl1")
+    assert state.feed("close", c2.id, 100.8, meta="cl2") is None
+    assert state.feed("close", c2.id, 100.95, meta="cl3")
 
 
 def test_i18n_edge_cases():
@@ -101,7 +110,8 @@ async def _index_page(tmp_path):
         response = await client.get("/")
         assert response.status == 200
         page = await response.text()
-        assert '<span class="i18n-secondary" lang="ja">' in page
+        assert ' <span class="i18n-secondary" lang="ja">' in page
+        assert 'Create Container <span class="i18n-secondary" lang="ja">コンテナ作成</span>' in page
         assert "eBPF イベント" in page
         assert '<div class="probe is-down" id="probe">' in page
         assert '<select id="template" autocomplete="off">' in page
@@ -142,6 +152,19 @@ async def _events_feed(tmp_path):
                 "traffic-gen"} <= set(by_name)
         assert by_name["rec-worker"]["role_label"]["secondary"] == "ワーカー"
         assert by_name["wan-sink"]["role_label"]["primary"] == "Internet"
+        # wan-sink (role == "internet") never emits lifecycle or container-scoped feed entries.
+        assert not any(e["container_name"] == "wan-sink" for e in snapshot["events"])
+        wan_id = by_name["wan-sink"]["id"]
+        await backend.ingest("trace_exec", json.dumps({
+            "args": "/bin/true", "runtime": {"containerId": wan_id},
+        }))
+        await backend.ingest("trace_tcp", json.dumps({
+            "type": "accept",
+            "src": {"addr": by_name["traffic-gen"]["ip"], "port": 40000},
+            "dst": {"addr": by_name["wan-sink"]["ip"], "port": 8443},
+            "runtime": {"containerId": wan_id},
+        }))
+        assert await recv_idle(ws) == []
 
         open_lines = fixture_lines("trace_open.jsonl")
         expected_open_ts = [

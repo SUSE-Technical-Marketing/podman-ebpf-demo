@@ -105,16 +105,18 @@ class Backend:
                     "type": "container_create",
                     "container": self.state.container_payload(container),
                 })
-                entry = self.state.feed("create", container.id, time.time(),
-                                        meta=container.image)
-                if entry:
-                    await self.hub.broadcast("events", entry)
+                if container.role != "internet":
+                    entry = self.state.feed("create", container.id, time.time(),
+                                            meta=container.image)
+                    if entry:
+                        await self.hub.broadcast("events", entry)
             for container in deleted:
-                entry = self.state.feed("delete", container.id, time.time(),
-                                        name=container.name,
-                                        meta=container.image)
-                if entry:
-                    await self.hub.broadcast("events", entry)
+                if container.role != "internet":
+                    entry = self.state.feed("delete", container.id, time.time(),
+                                            name=container.name,
+                                            meta=container.image)
+                    if entry:
+                        await self.hub.broadcast("events", entry)
                 await self.hub.broadcast("events", {
                     "type": "container_delete",
                     "container": self.state.container_payload(container),

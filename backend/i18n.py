@@ -106,7 +106,7 @@ class I18n:
         markup = html.escape(dual["primary"], quote=True)
         if dual["secondary"]:
             markup += (
-                f'<span class="i18n-secondary" lang="{html.escape(dual["lang"])}">'
+                f' <span class="i18n-secondary" lang="{html.escape(dual["lang"])}">'
                 f'{html.escape(dual["secondary"], quote=True)}</span>'
             )
         return markup

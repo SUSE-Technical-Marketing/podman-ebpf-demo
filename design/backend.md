@@ -11,7 +11,7 @@
   - **Container cap**: Derived at startup from host `MemTotal`, subtracting a fixed reserve for the host, browser, visualizer, and core stack, dividing the remainder by the memory limit of the largest template (Postgres), and capping by the discovered subnet's usable IPv4 addresses. The result is the number of containers `POST /container` may add on top of the core stack.
 - **Server-side rendering (`backend/i18n.py`, `backend/app.py`)**:
   - Loads `backend/locales/<lang>.json` at startup.
-  - Renders `frontend/index.html` using stdlib `string.Template` + `html.escape`, embedding dual-language labels (secondary spans tagged with `lang="<lang>"`), the template `<select>` options, and the bottom eBPF Sources bar.
+  - Renders `frontend/index.html` using stdlib `string.Template` + `html.escape`, embedding dual-language labels (primary text followed by a space and a secondary `<span>` tagged with `lang="<lang>"`), the template `<select>` options, and the bottom eBPF Sources bar.
   - Translates dynamic labels (container roles, feed descriptions) before broadcasting over `WS /events`.
 
 ## Podman Integration (`backend/podman.py`)
@@ -33,9 +33,9 @@ Spawns 4 `ig run` subprocesses with a raised `asyncio` line buffer (above the 64
 3. `trace_open --filter fname~^/tmp/jobs/`: JSON object per line (`fname`, `flags`, `proc`, `runtime`, `timestamp`). Filtered in `ig` (and verified in Python before JSON parsing) to `fname` under `/tmp/jobs/` and tracked demo containers, keeping startup and OS/library/database file bursts from flooding stdout or starving the event loop. Emits category `openat`.
 4. `trace_exec`: JSON object per line (`args`, `proc`, `runtime`, `timestamp`). Filtered to tracked demo containers; normalizes `ig`'s non-breaking space (`\u00a0`) separator in `args` to regular spaces. Emits category `exec`.
 
-**Feed categories**: `openat` (trace_open), `exec` (trace_exec), `tcp` (trace_tcp `connect`/`accept`), `close` (trace_tcp `close`), `create` and `delete` (Podman inventory diffs). `trace_tcp` events that stay inside a container or hit dropped IPs produce no feed entry.
+**Feed categories**: `openat` (trace_open), `exec` (trace_exec), `tcp` (trace_tcp `connect`/`accept`), `close` (trace_tcp `close`), `create` and `delete` (Podman inventory diffs for non-`internet` containers). `trace_tcp` events that stay inside a container or hit dropped IPs produce no feed entry.
 
-**Container matching**: Matches `runtime.containerId` against Podman's 64-char container ID. When it is empty, falls back to `mntns_id`: the tracer stats `$HOST_ROOT/proc/<runtime.containerPid>/ns/mnt` and caches the inode per container ID as events arrive.
+**Container matching**: Matches `runtime.containerId` against Podman's 64-char container ID (ignoring `role == "internet"` so the offline `wan-sink` helper does not emit container-scoped eBPF entries). When it is empty, falls back to `mntns_id`: the tracer stats `$HOST_ROOT/proc/<runtime.containerPid>/ns/mnt` and caches the inode per container ID as events arrive.
 
 **Crash-only supervision**: Drains both `stdout` and `stderr`, yielding periodically to the event loop when draining buffered stdout lines so no gadget burst can starve HTTP/WebSocket handlers. If any `ig` process or the Podman event stream exits unexpectedly, the backend exits non-zero so Podman restarts the container.
 
@@ -46,7 +46,7 @@ Spawns 4 `ig run` subprocesses with a raised `asyncio` line buffer (above the 64
   1. Known demo container IP -> container ID (`role == "internet"` maps to `"internet"`).
   2. Loopback, self-edge, or unknown IP inside `ebpf-demo` subnet -> drop.
   3. Any other IP -> `"internet"`.
-- **Throttling**: Telemetry feed entries are rate-limited per `(category, container_id)` and additionally by a global minimum gap between any two entries, so the stream stays readable no matter how many containers and categories are active. Lifecycle categories (`create`, `delete`) bypass both intervals so container creation and deletion events are never dropped. Both intervals are constructor arguments; tests that replay recorded fixtures disable them to observe every event.
+- **Throttling**: Telemetry feed entries are rate-limited per `(category, container_id)` and additionally by a per-category minimum gap (with `tcp` and `close` using 3× the base `feed_gap`), so the stream stays readable no matter how many containers are active while keeping syscalls (`openat`, `exec`) balanced against high-frequency TCP lifecycle events and preventing back-to-back `openat`/`exec` pairs from dropping each other. Lifecycle categories (`create`, `delete`) bypass both intervals so container creation and deletion events are never dropped. Both intervals are constructor arguments; tests that replay recorded fixtures disable them to observe every event.
 - **Active edges**: Keyed by `(src_id, dst_id, dst_port)`.
   - Each `top_tcp` row is resolved to one directed `client -> server` edge by treating the endpoint with the port below `32768` as the server; both mirrored rows of a connection collapse onto the same edge key. Per tick an edge reports the largest `sent_raw + received_raw` of the batch. `"internet"` flows use the same rule, so a low `src.port` is inbound.
   - Emits `connect` on `WS /traffic` when an edge appears, `packet` on active ticks, and `disconnect` after an idle TTL (`5.0s`, refreshed on both `trace_tcp connect` and `top_tcp` ticks using wall-clock time) or immediately when either container is deleted.
