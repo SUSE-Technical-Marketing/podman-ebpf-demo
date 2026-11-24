@@ -17,7 +17,9 @@ PGDATA = "/var/lib/pgsql/data"
 
 
 @dataclass(frozen=True)
-class CoreContainer:
+class ContainerSpec:
+    """One container definition; `name` is final for the core stack and the
+    name base for spawn templates (`valkey-queue` -> `valkey-queue-1`)."""
     name: str
     image: str
     role: str
@@ -28,26 +30,33 @@ class CoreContainer:
 
 
 CORE_STACK = (
-    CoreContainer("wan-sink", APP_IMAGE, "internet", WORKER_MB,
+    ContainerSpec("wan-sink", APP_IMAGE, "internet", WORKER_MB,
                   ("python3", "/app/app.py", "internet")),
-    CoreContainer("valkey-queue", VALKEY_IMAGE, "queue", WORKER_MB),
-    CoreContainer("postgres-db", POSTGRES_IMAGE, "database", DB_MB,
+    ContainerSpec("egress-client", APP_IMAGE, "egress-client", WORKER_MB,
+                  ("python3", "/app/app.py", "egress-client")),
+    ContainerSpec("valkey-queue", VALKEY_IMAGE, "queue", WORKER_MB),
+    ContainerSpec("postgres-db", POSTGRES_IMAGE, "database", DB_MB,
                   env=("POSTGRES_HOST_AUTH_METHOD=trust",), tmpfs=PGDATA),
-    CoreContainer("api-gateway", APP_IMAGE, "api-gateway", WORKER_MB,
+    ContainerSpec("api-gateway", APP_IMAGE, "api-gateway", WORKER_MB,
                   ("python3", "/app/app.py", "api-gateway")),
-    CoreContainer("image-worker-1", APP_IMAGE, "worker", WORKER_MB,
+    ContainerSpec("image-worker-1", APP_IMAGE, "worker", WORKER_MB,
                   ("python3", "/app/app.py", "worker")),
-    CoreContainer("traffic-gen", APP_IMAGE, "traffic-gen", WORKER_MB,
+    ContainerSpec("traffic-gen", APP_IMAGE, "traffic-gen", WORKER_MB,
                   ("python3", "/app/app.py", "traffic-gen")),
 )
 
-# Spawned containers: template name -> (name base, role, command)
 SPAWN_TEMPLATES = {
-    "worker": ("image-worker", "worker", ("python3", "/app/app.py", "worker")),
-    "load-gen": ("traffic-gen", "load-gen",
-                 ("python3", "/app/app.py", "load-gen")),
-    "egress-client": ("egress-client", "egress-client",
-                      ("python3", "/app/app.py", "egress-client")),
+    "worker": ContainerSpec("image-worker", APP_IMAGE, "worker", WORKER_MB,
+                            ("python3", "/app/app.py", "worker")),
+    "load-gen": ContainerSpec("traffic-gen", APP_IMAGE, "load-gen", WORKER_MB,
+                              ("python3", "/app/app.py", "load-gen")),
+    "egress-client": ContainerSpec("egress-client", APP_IMAGE, "egress-client",
+                                   WORKER_MB,
+                                   ("python3", "/app/app.py", "egress-client")),
+    "queue": ContainerSpec("valkey-queue", VALKEY_IMAGE, "queue", WORKER_MB),
+    "database": ContainerSpec("postgres-db", POSTGRES_IMAGE, "database", DB_MB,
+                              env=("POSTGRES_HOST_AUTH_METHOD=trust",),
+                              tmpfs=PGDATA),
 }
 
 CORE_IMAGES = tuple(dict.fromkeys(c.image for c in CORE_STACK))
@@ -86,7 +95,10 @@ def parse_memtotal_mb(meminfo: str) -> int:
 def compute_cap(memtotal_mb: int, subnet: ipaddress.IPv4Network) -> int:
     """How many containers POST /container may add on top of the core stack."""
     core_mb = sum(c.memory_mb for c in CORE_STACK)
-    by_memory = (memtotal_mb - HOST_RESERVE_MB - core_mb) // WORKER_MB
+    # Budget for the largest template, so a row of postgres spawns cannot
+    # over-commit the memory the reserve was meant to protect.
+    per_container = max(c.memory_mb for c in SPAWN_TEMPLATES.values())
+    by_memory = (memtotal_mb - HOST_RESERVE_MB - core_mb) // per_container
     usable_ips = subnet.num_addresses - 2 - 1  # network, broadcast, gateway
     by_ips = usable_ips - len(CORE_STACK)
     return max(0, min(by_memory, by_ips))

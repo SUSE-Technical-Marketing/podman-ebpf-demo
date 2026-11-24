@@ -32,6 +32,8 @@ EN = {
         "worker": "Worker",
         "load-gen": "Load generator",
         "egress-client": "Egress client",
+        "queue": "Valkey queue",
+        "database": "Postgres database",
     },
     "roles": {
         "traffic-gen": "Traffic generator",
@@ -110,11 +112,11 @@ class I18n:
             )
         return markup
 
-    def render(self, template_text: str) -> str:
+    def render(self, template_text: str, templates) -> str:
         options = "".join(
             f'<option value="{name}">{html.escape(self.text("templates", name))}'
             "</option>"
-            for name in ("worker", "load-gen", "egress-client")
+            for name in templates
         )
         sources = "".join(
             f'<span class="source-badge" data-category="{category}">'

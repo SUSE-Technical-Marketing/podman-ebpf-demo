@@ -8,7 +8,7 @@
   - Podman socket: `/run/podman/podman.sock`
   - Network: `ebpf-demo`
   - Host filesystem root: `HOST_ROOT` env (default `/`; the visualizer container gets `/host`, the same convention `ig` uses). Host `MemTotal` (`$HOST_ROOT/proc/meminfo`) and the `mntns` fallback under `$HOST_ROOT/proc/<pid>/ns/mnt` are read through it.
-  - **Container cap**: Derived at startup from host `MemTotal`, subtracting a fixed reserve for the host, browser, visualizer, and core stack, dividing the remainder by the per-worker memory limit, and capping by the discovered subnet's usable IPv4 addresses. The result is the number of containers `POST /container` may add on top of the core stack.
+  - **Container cap**: Derived at startup from host `MemTotal`, subtracting a fixed reserve for the host, browser, visualizer, and core stack, dividing the remainder by the memory limit of the largest template (Postgres), and capping by the discovered subnet's usable IPv4 addresses. The result is the number of containers `POST /container` may add on top of the core stack.
 - **Server-side rendering (`backend/i18n.py`, `backend/app.py`)**:
   - Loads `backend/locales/<lang>.json` at startup.
   - Renders `frontend/index.html` using stdlib `string.Template` + `html.escape`, embedding dual-language labels (secondary spans tagged with `lang="<lang>"`), the template `<select>` options, and the bottom eBPF Sources bar.
@@ -21,7 +21,7 @@ Communicates over `/run/podman/podman.sock` via `aiohttp.UnixConnector`:
 - **Offline guard**: At startup the backend verifies that all demo images exist locally (`GET /v4.0.0/libpod/images/{name}/exists`) and exits non-zero with the missing image name otherwise, so an offline demo never hangs on a pull.
 - **Subnet auto-discovery**: Reads the IPv4 subnet from `GET /v4.0.0/libpod/networks/ebpf-demo/json` at startup to filter out unindexed in-subnet IPs (such as the `aardvark-dns` gateway or starting containers) so they are not classified as `"internet"`.
 - **Container inventory**: Re-lists demo containers via the compat endpoint `GET /containers/json?filters={"label":["com.suse.ebpf-demo=true"]}` (which includes `NetworkSettings.Networks.<net>.IPAddress` and 64-char `Id`, stripping the leading `/` from `Names`) on startup and on every Podman `start`, `died`, or `remove` event (`GET /v4.0.0/libpod/events` with `ClientTimeout(total=None, sock_read=None)`), serialized by a dedicated sync lock and diffed to emit `container_create` and `container_delete`.
-- **Mutation serialization & memory limits**: A single `asyncio.Lock` guards startup seeding, `POST /container`, `DELETE /container/{id}`, and `POST /reset`. Core seeding removes any stale stopped container of the same name before recreating. Every container is created with `resource_limits.memory.limit` (`128 MiB` for Python roles and Valkey, `256 MiB` for Postgres). Spawned containers are named `<base>-<n>` with the lowest unused `n` for that base (`image-worker-1`, `traffic-gen-2`, ...).
+- **Mutation serialization & memory limits**: A single `asyncio.Lock` guards startup seeding, `POST /container`, `DELETE /container/{id}`, and `POST /reset`. Core seeding removes any stale stopped container of the same name before recreating. Every container is created from a `ContainerSpec` (image, role, command, env, tmpfs, `resource_limits.memory.limit`: `128 MiB` for Python roles and Valkey, `256 MiB` for Postgres). `CORE_STACK` and `SPAWN_TEMPLATES` share that spec; a template's `name` is a base, so spawned containers become `<base>-<n>` with the lowest unused `n` (`image-worker-2`, `traffic-gen-1`, `valkey-queue-1`, `postgres-db-1`).
 - **Clean deletion**: Deletes containers via `DELETE /v4.0.0/libpod/containers/{id}?force=true&timeout=1&v=true` for fast teardown and anonymous volume cleanup.
 
 ## eBPF Tracing (`backend/ig_tracer.py`)
@@ -59,7 +59,7 @@ Spawns 4 `ig run` subprocesses with a raised `asyncio` line buffer (above the 64
 | `GET /static/*` | Static CSS, font, and vanilla JS files. |
 | `WS /events` | Initial `{type: "snapshot", containers, events}`, then `container_create`, `container_delete`, and throttled eBPF feed entries `{type: "ebpf", category, container_id, container_name, probe, probe_label, src, dst, port, meta, ts}`. `container_name`/`src`/`dst` are display names, `probe_label` is `{primary, secondary, lang}` (server-translated), `src`/`dst`/`port` are set for `tcp`/`close` entries. Containers carry `{id, name, ip, image, role, role_label}`. |
 | `WS /traffic` | Initial `{type: "snapshot", links}`, then `{type: "connect"|"packet"|"disconnect", src, dst, port, bytes?, ts}`. |
-| `POST /container` | Optional JSON `{"template": "worker"|"load-gen"|"egress-client"}` (default `worker`). Returns `201 {id, name, ip, image, role}`, or `429` at the memory-derived cap. |
+| `POST /container` | Optional JSON `{"template": "worker"|"load-gen"|"egress-client"|"queue"|"database"}` (default `worker`; `queue`/`database` spawn a Valkey/Postgres instance). Returns `201 {id, name, ip, image, role}`, or `429` at the memory-derived cap. |
 | `DELETE /container/{id}` | Deletes any `com.suse.ebpf-demo=true` container (including DB/Valkey/API) except `wan-sink` (`role == "internet"`). Returns `204`, or `404` otherwise. |
 | `POST /reset` | Deletes all `com.suse.ebpf-demo=true` containers (`v=true`) and recreates the core stack. Returns `200`. |
 

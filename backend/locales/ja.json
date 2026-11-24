@@ -18,7 +18,9 @@
   "templates": {
     "worker": "ワーカー",
     "load-gen": "負荷生成",
-    "egress-client": "外向きクライアント"
+    "egress-client": "外向きクライアント",
+    "queue": "Valkey キュー",
+    "database": "Postgres データベース"
   },
   "roles": {
     "traffic-gen": "トラフィック生成",

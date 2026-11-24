@@ -32,7 +32,7 @@ echo "==> spawning a container"
 run_py create || die "POST /container failed"
 
 echo "==> deleting postgres-db"
-PGID="$(podman ps -aq --no-trunc --filter label=com.suse.ebpf-demo.role=database)"
+PGID="$(podman ps -aq --no-trunc --filter name=^postgres-db$)"
 [ -n "$PGID" ] || die "postgres-db is not running"
 VOLUMES_BEFORE="$(podman volume ls -q | wc -l)"
 START="$(date +%s)"
@@ -48,6 +48,6 @@ echo "==> resetting the demo"
 curl -fsS -X POST http://127.0.0.1:8080/reset -o /dev/null
 sleep 5
 COUNT="$(podman ps -aq --filter label=com.suse.ebpf-demo=true | wc -l)"
-[ "$COUNT" -eq 6 ] || die "reset left $COUNT demo containers"
+[ "$COUNT" -eq 7 ] || die "reset left $COUNT demo containers"
 
 echo "==> OK"

@@ -37,7 +37,7 @@ Visualizer (aiohttp + 4x ig run, --network=host --pid=host --cgroupns=host --pri
 ## Key Architectural Decisions
 
 - **Podman events for container state, `ig` for eBPF telemetry**: Podman is the single source of truth for container inventory, labels, and IPs, avoiding enrichment races and an extra `ig` process.
-- **`wan-sink` on `ebpf-demo`**: Placing `wan-sink` on the demo bridge network (labeled `role=internet`) avoids cross-network NAT, firewalld forwarding, and netavark isolation differences while still mapping real external IPs outside the `ebpf-demo` subnet to `"internet"` when online.
+- **`wan-sink` on `ebpf-demo`**: Placing `wan-sink` on the demo bridge network (labeled `role=internet`) avoids cross-network NAT, firewalld forwarding, and netavark isolation differences while still mapping real external IPs outside the `ebpf-demo` subnet to `"internet"` when online. A core `egress-client` keeps traffic flowing to it from boot.
 - **Backend-only translations and templates**: Bilingual labels and container template options are rendered server-side into `index.html` via the `--lang` CLI flag. The frontend has no config endpoint or i18n logic.
 - **Single owner for core containers**: The backend creates the core stack on startup (if absent) and on `POST /reset`, keeping container definitions in one place.
 - **Crash-only recovery**: If any `ig` subprocess or Podman stream exits unexpectedly, the backend exits non-zero and Podman restarts the container (`--restart=always`).

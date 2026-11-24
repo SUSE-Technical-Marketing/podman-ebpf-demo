@@ -51,7 +51,7 @@ Runs the real `aiohttp` application against a fake Podman HTTP handler served on
 - `GET /` renders dual-language HTML (`--lang ja`), English-only HTML (`--lang none`), template `<select>`, and eBPF Sources bar.
 - `WS /events` delivers initial snapshots, container create/delete, allowlisted `openat`, normalized `execve`, and `tcp` events with `category` and `container_id`.
 - `WS /traffic` delivers `connect`, `packet`, and TTL/delete `disconnect` across container and `"internet"` edges while dropping gateway/loopback traffic.
-- `POST /container` enforces the memory-derived container cap (`429`) and sets per-container memory limits; `DELETE /container/{id}` deletes core and spawned containers with `timeout=1&v=true` and returns `404` for non-demo containers and `wan-sink`; `POST /reset` restores the core stack cleanly under concurrent requests.
+- `POST /container` covers every template (`worker`, `load-gen`, `egress-client`, `queue`, `database`), enforces the memory-derived container cap (`429`) and sets per-container memory limits; `DELETE /container/{id}` deletes core and spawned containers with `timeout=1&v=true` and returns `404` for non-demo containers and `wan-sink`; `POST /reset` restores the core stack cleanly under concurrent requests.
 
 ### 3. Runner (`Makefile`)
 `make test` bootstraps `.venv` from `requirements.txt` and runs the integration tests, `make smoke` runs the live smoke test, `make demo-app`/`make visualizer` build the two images, `make record` wraps `scripts/record-fixtures.sh`, `make stop` tears the demo down.

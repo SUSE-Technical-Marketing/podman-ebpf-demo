@@ -8,8 +8,8 @@ import time
 
 from aiohttp import WSMsgType, web
 
-from .config import (APP_IMAGE, CORE_IMAGES, CORE_STACK, SPAWN_TEMPLATES,
-                     WORKER_MB, Settings, compute_cap, read_host_memtotal_mb)
+from .config import (CORE_IMAGES, CORE_STACK, SPAWN_TEMPLATES, Settings,
+                     compute_cap, read_host_memtotal_mb)
 from .i18n import I18n
 from .ig_tracer import IgTracer
 from .podman import Podman, PodmanError, wait_for_container
@@ -68,7 +68,7 @@ class Backend:
         self.template = (settings.frontend_dir / "index.html").read_text()
 
     def render(self) -> str:
-        return self.i18n.render(self.template)
+        return self.i18n.render(self.template, list(SPAWN_TEMPLATES))
 
     # --- lifecycle ---------------------------------------------------------
 
@@ -157,11 +157,12 @@ class Backend:
         async with self.lock:
             if self.state.spawned() >= self.state.cap:
                 raise CapReached("container cap reached")
-            base, role, command = SPAWN_TEMPLATES[template]
-            name = self._next_name(base)
+            spec = SPAWN_TEMPLATES[template]
+            name = self._next_name(spec.name)
             created = await self.podman.create(
-                name=name, image=APP_IMAGE, role=role,
-                memory_mb=WORKER_MB, command=command)
+                name=name, image=spec.image, role=spec.role,
+                memory_mb=spec.memory_mb, command=spec.command,
+                env=spec.env, tmpfs=spec.tmpfs)
             await self.podman.start(created)
             container = await wait_for_container(self.podman, name)
             if container is None:

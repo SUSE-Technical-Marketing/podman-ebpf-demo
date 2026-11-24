@@ -14,7 +14,7 @@ SERVER = "e31398d8b06b546f712d8eb627c724458213d2305cc3809d58f5f1942ce06079"
 def test_memory_cap_derivation():
     memtotal = parse_memtotal_mb(fixture("proc_meminfo.txt"))
     assert memtotal == 4096
-    assert compute_cap(memtotal, ipaddress.ip_network("10.89.0.0/24")) == 9
+    assert compute_cap(memtotal, ipaddress.ip_network("10.89.0.0/24")) == 4
     assert compute_cap(2048, ipaddress.ip_network("10.89.0.0/24")) == 0
     assert compute_cap(65536, ipaddress.ip_network("10.89.0.0/30")) == 0
 
@@ -49,6 +49,10 @@ async def _index_page(tmp_path):
         assert '<span class="i18n-secondary" lang="ja">' in page
         assert "eBPF イベント" in page
         assert '<option value="worker">Worker / ワーカー</option>' in page
+        assert ('<option value="queue">Valkey queue / Valkey キュー</option>'
+                in page)
+        assert ('<option value="database">Postgres database / '
+                'Postgres データベース</option>') in page
         assert 'data-category="openat"' in page
         assert 'data-category="exec"' in page
         assert 'data-category="delete"' in page
@@ -212,8 +216,11 @@ async def _lifecycle(tmp_path):
         assert worker["labels"]["com.suse.ebpf-demo"] == "true"
         assert worker["labels"]["com.suse.ebpf-demo.role"] == "worker"
         assert worker["networks"] == {"ebpf-demo": {}}
+        egress = next(spec for spec in fake.create_requests
+                      if spec["name"] == "egress-client")
+        assert egress["labels"]["com.suse.ebpf-demo.role"] == "egress-client"
 
-        backend.state.cap = backend.state.spawned() + 2
+        backend.state.cap = backend.state.spawned() + 4
         response = await client.post("/container", json={"template": "load-gen"})
         assert response.status == 201
         created = await response.json()
@@ -221,6 +228,27 @@ async def _lifecycle(tmp_path):
         assert created["role"] == "load-gen"
         spec = fake.create_requests[-1]
         assert spec["command"] == ["python3", "/app/app.py", "load-gen"]
+
+        response = await client.post("/container", json={"template": "queue"})
+        assert response.status == 201
+        queue = await response.json()
+        assert queue["name"] == "valkey-queue-1"
+        assert queue["role"] == "queue"
+        spec = fake.create_requests[-1]
+        assert spec["image"] == "registry.suse.com/suse/valkey:8.0"
+        assert spec["resource_limits"]["memory"]["limit"] == 128 * 1024 * 1024
+        assert "command" not in spec
+
+        response = await client.post("/container", json={"template": "database"})
+        assert response.status == 201
+        database = await response.json()
+        assert database["name"] == "postgres-db-1"
+        assert database["role"] == "database"
+        spec = fake.create_requests[-1]
+        assert spec["image"] == "registry.suse.com/suse/postgres:18"
+        assert spec["resource_limits"]["memory"]["limit"] == 256 * 1024 * 1024
+        assert spec["env"]["POSTGRES_HOST_AUTH_METHOD"] == "trust"
+        assert spec["mounts"][0]["destination"] == "/var/lib/pgsql/data"
 
         response = await client.post("/container")
         assert response.status == 201
@@ -245,10 +273,11 @@ async def _lifecycle(tmp_path):
         response = await client.post("/reset")
         assert response.status == 200
         names = {c.name for c in backend.state.containers.values()}
-        assert names == {"wan-sink", "valkey-queue", "postgres-db",
-                         "api-gateway", "image-worker-1", "traffic-gen"}
+        assert names == {"wan-sink", "egress-client", "valkey-queue",
+                         "postgres-db", "api-gateway", "image-worker-1",
+                         "traffic-gen"}
 
         results = await asyncio.gather(client.post("/reset"),
                                        client.post("/reset"))
         assert [r.status for r in results] == [200, 200]
-        assert len(fake.inventory) == 6
+        assert len(fake.inventory) == 7

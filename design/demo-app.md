@@ -29,12 +29,17 @@ Every demo container carries labels `com.suse.ebpf-demo=true` and `com.suse.ebpf
 | `postgres-db` | `suse/postgres:18` | `256 MiB` | `database` | Job status table on `:5432`, run with `POSTGRES_HOST_AUTH_METHOD=trust` and `tmpfs` on `/var/lib/pgsql/data` (SUSE's PGDATA path). |
 | `image-worker-1` | `ebpf-demo-app` | `128 MiB` | `worker` | `BRPOP` from `valkey-queue:6379` (**TCP**) -> writes `/tmp/jobs/img_<id>.dat` (**`openat`**) -> runs `/usr/bin/sha256sum /tmp/jobs/img_<id>.dat` (**`execve`** + **`openat`**) -> unlinks temp file -> updates `postgres-db:5432` & `valkey-queue:6379` (**TCP**). |
 | `wan-sink` | `ebpf-demo-app` | `128 MiB` | `internet` | Minimal HTTP echo server on `:8443`. Rendered as the dark Pine `Internet` card; protected from deletion. |
+| `egress-client` | `ebpf-demo-app` | `128 MiB` | `egress-client` | `GET http://wan-sink:8443/` every couple of seconds, so the `Internet` card carries traffic from boot instead of idling until an egress client is spawned. |
 
 ## Selectable Templates (`POST /container`)
 
 - **`worker`** *(default)*: Spawns `image-worker-N`, joining the queue and emitting TCP + `openat` + `execve`.
 - **`load-gen`**: Spawns `traffic-gen-N`, increasing HTTP load into `api-gateway`.
 - **`egress-client`**: Spawns `egress-client-N`, periodically contacting `http://wan-sink:8443` to drive live traffic to the `Internet` card offline.
+- **`queue`**: Spawns `valkey-queue-N`, an additional Valkey instance on `:6379`.
+- **`database`**: Spawns `postgres-db-N`, an additional Postgres instance on `:5432` with the same trust auth and tmpfs PGDATA as the core one.
+
+Spawned `queue` and `database` instances are not decoration: `api-gateway`, `image-worker` and `load-gen` find them through peer discovery and spread their traffic over them (see Resilience).
 
 ## Resilience
 
