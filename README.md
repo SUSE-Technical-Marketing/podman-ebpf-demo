@@ -8,6 +8,13 @@ bit flashy so that people are drawn to the booth. It shouldn't be overwhelmingly
 blinky though. It should visualize individual containers and an event stream
 from ebpf next to it.
 
+## Scope
+
+This is a pure tech demo, it **must** be simple. It needs not to be safe to run
+publicly, it can do deliberately dangerous stuff^™️. The user being able to click
+shouldn't be able to brick the system running the demo but that's it. Also, the
+backend should only communicate on localhost and not be open to the
+internet. Thus the frontend is assumed to be the only user of the API.
 
 ## Tech stack
 
@@ -38,6 +45,7 @@ possible example UI in code.html (only to be taken as reference)
 deployed app:
 - something like: https://github.com/dockersamples/example-voting-app, but in python and with automatic traffic generation
   ideally, everything built on SLE BCI, e.g. some "image processing app"
+  It is only here to generate traffic, nothing else. KIS!
 
 
 ## Deployment
