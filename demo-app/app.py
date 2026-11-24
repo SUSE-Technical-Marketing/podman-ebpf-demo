@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Demo app: one image, several roles, all activity is meant to be traced.
 
-Roles: traffic-gen, load-gen, api-gateway, worker, egress-client, internet.
+Roles: traffic-gen, load-gen, api-gateway, worker, internet.
 """
 import json
 import os
@@ -262,14 +262,16 @@ class GatewayHandler(Handler):
 # --- roles ------------------------------------------------------------------
 
 def traffic_gen(role="traffic-gen", interval=1.5):
-    log(role, f"posting jobs to {GATEWAY_URL}")
+    log(role, f"posting jobs to {GATEWAY_URL} and talking to {SINK_URL}")
     while True:
         try:
             http_post(GATEWAY_URL, {"source": role})
         except Exception as exc:  # noqa: BLE001
-            log(role, f"{exc}")
-            sleep(2.0)
-            continue
+            log(role, f"gateway: {exc}")
+        try:
+            http_get(SINK_URL)
+        except Exception as exc:  # noqa: BLE001
+            log(role, f"sink: {exc}")
         sleep(interval)
 
 
@@ -332,16 +334,6 @@ def _process(host, item):
     sleep(0.4)
 
 
-def egress_client():
-    log("egress-client", f"talking to {SINK_URL}")
-    while True:
-        try:
-            http_get(SINK_URL)
-        except Exception as exc:  # noqa: BLE001
-            log("egress-client", f"{exc}")
-        sleep(2.0)
-
-
 def internet():
     server = ThreadingHTTPServer(("0.0.0.0", 8443), Handler)
     server.daemon_threads = True
@@ -354,7 +346,6 @@ ROLES = {
     "load-gen": lambda: traffic_gen("load-gen", interval=1.0),
     "api-gateway": api_gateway,
     "worker": worker,
-    "egress-client": egress_client,
     "internet": internet,
 }
 

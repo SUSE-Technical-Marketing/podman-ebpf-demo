@@ -16,9 +16,9 @@
   "probe_active": "eBPF プローブ稼働中",
   "probe_down": "再接続中…",
   "templates": {
+    "random": "ランダム",
     "worker": "ワーカー",
     "load-gen": "負荷生成",
-    "egress-client": "外向きクライアント",
     "queue": "Valkey キュー",
     "database": "Postgres データベース"
   },
@@ -29,8 +29,7 @@
     "queue": "キュー",
     "database": "データベース",
     "worker": "ワーカー",
-    "internet": "インターネット",
-    "egress-client": "外向きクライアント"
+    "internet": "インターネット"
   },
   "probes": {
     "openat": "open()",

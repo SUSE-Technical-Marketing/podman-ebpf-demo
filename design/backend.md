@@ -46,7 +46,7 @@ Spawns 4 `ig run` subprocesses with a raised `asyncio` line buffer (above the 64
   1. Known demo container IP -> container ID (`role == "internet"` maps to `"internet"`).
   2. Loopback, self-edge, or unknown IP inside `ebpf-demo` subnet -> drop.
   3. Any other IP -> `"internet"`.
-- **Throttling**: Feed entries are rate-limited per `(category, container_id)` and additionally by a global minimum gap between any two entries, so the stream stays readable no matter how many containers and categories are active. Both intervals are constructor arguments; tests that replay recorded fixtures disable them to observe every event.
+- **Throttling**: Telemetry feed entries are rate-limited per `(category, container_id)` and additionally by a global minimum gap between any two entries, so the stream stays readable no matter how many containers and categories are active. Lifecycle categories (`create`, `delete`) bypass both intervals so container creation and deletion events are never dropped. Both intervals are constructor arguments; tests that replay recorded fixtures disable them to observe every event.
 - **Active edges**: Keyed by `(src_id, dst_id, dst_port)`.
   - Each `top_tcp` row is resolved to one directed `client -> server` edge by treating the endpoint with the port below `32768` as the server; both mirrored rows of a connection collapse onto the same edge key. Per tick an edge reports the largest `sent_raw + received_raw` of the batch. `"internet"` flows use the same rule, so a low `src.port` is inbound.
   - Emits `connect` on `WS /traffic` when an edge appears, `packet` on active ticks, and `disconnect` after a short idle TTL or immediately when either container is deleted.
@@ -59,7 +59,7 @@ Spawns 4 `ig run` subprocesses with a raised `asyncio` line buffer (above the 64
 | `GET /static/*` | Static CSS, font, and vanilla JS files. |
 | `WS /events` | Initial `{type: "snapshot", containers, events}`, then `container_create`, `container_delete`, and throttled eBPF feed entries `{type: "ebpf", category, container_id, container_name, probe, probe_label, src, dst, port, meta, ts}`. `container_name`/`src`/`dst` are display names, `probe_label` is `{primary, secondary, lang}` (server-translated), `src`/`dst`/`port` are set for `tcp`/`close` entries. Containers carry `{id, name, ip, image, role, role_label}`. |
 | `WS /traffic` | Initial `{type: "snapshot", links}`, then `{type: "connect"|"packet"|"disconnect", src, dst, port, bytes?, ts}`. |
-| `POST /container` | Optional JSON `{"template": "worker"|"load-gen"|"egress-client"|"queue"|"database"}` (default `worker`; `queue`/`database` spawn a Valkey/Postgres instance). Returns `201 {id, name, ip, image, role}`, or `429` at the memory-derived cap. |
+| `POST /container` | Optional JSON `{"template": "random"|"worker"|"load-gen"|"queue"|"database"}` (default `worker`; `random` chooses one of the concrete templates; `queue`/`database` spawn a Valkey/Postgres instance). Returns `201 {id, name, ip, image, role}`, or `429` at the memory-derived cap. |
 | `DELETE /container/{id}` | Deletes any `com.suse.ebpf-demo=true` container (including DB/Valkey/API) except `wan-sink` (`role == "internet"`). Returns `204`, or `404` otherwise. |
 | `POST /reset` | Deletes all `com.suse.ebpf-demo=true` containers (`v=true`) and recreates the core stack. Returns `200`. |
 

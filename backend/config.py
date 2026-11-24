@@ -32,8 +32,6 @@ class ContainerSpec:
 CORE_STACK = (
     ContainerSpec("wan-sink", APP_IMAGE, "internet", WORKER_MB,
                   ("python3", "/app/app.py", "internet")),
-    ContainerSpec("egress-client", APP_IMAGE, "egress-client", WORKER_MB,
-                  ("python3", "/app/app.py", "egress-client")),
     ContainerSpec("valkey-queue", VALKEY_IMAGE, "queue", WORKER_MB),
     ContainerSpec("postgres-db", POSTGRES_IMAGE, "database", DB_MB,
                   env=("POSTGRES_HOST_AUTH_METHOD=trust",), tmpfs=PGDATA),
@@ -50,9 +48,6 @@ SPAWN_TEMPLATES = {
                             ("python3", "/app/app.py", "worker")),
     "load-gen": ContainerSpec("traffic-gen", APP_IMAGE, "load-gen", WORKER_MB,
                               ("python3", "/app/app.py", "load-gen")),
-    "egress-client": ContainerSpec("egress-client", APP_IMAGE, "egress-client",
-                                   WORKER_MB,
-                                   ("python3", "/app/app.py", "egress-client")),
     "queue": ContainerSpec("valkey-queue", VALKEY_IMAGE, "queue", WORKER_MB),
     "database": ContainerSpec("postgres-db", POSTGRES_IMAGE, "database", DB_MB,
                               env=("POSTGRES_HOST_AUTH_METHOD=trust",),

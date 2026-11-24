@@ -48,6 +48,6 @@ echo "==> resetting the demo"
 curl -fsS -X POST http://127.0.0.1:8080/reset -o /dev/null
 sleep 5
 COUNT="$(podman ps -aq --filter label=com.suse.ebpf-demo=true | wc -l)"
-[ "$COUNT" -eq 7 ] || die "reset left $COUNT demo containers"
+[ "$COUNT" -eq 6 ] || die "reset left $COUNT demo containers"
 
 echo "==> OK"

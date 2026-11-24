@@ -221,15 +221,16 @@ class State:
         container = self.containers.get(container_id)
         if container is None and name is None:
             return None
-        if self.feed_gap and ts - self._last_feed < self.feed_gap:
-            return None
-        if self.throttle:
-            key = (category, container_id)
-            last = self._throttled.get(key, 0.0)
-            if ts - last < self.throttle:
+        if category not in ("create", "delete"):
+            if self.feed_gap and ts - self._last_feed < self.feed_gap:
                 return None
-            self._throttled[key] = ts
-        self._last_feed = ts
+            if self.throttle:
+                key = (category, container_id)
+                last = self._throttled.get(key, 0.0)
+                if ts - last < self.throttle:
+                    return None
+                self._throttled[key] = ts
+            self._last_feed = ts
         payload = {
             "type": "ebpf",
             "category": category,

@@ -34,6 +34,9 @@ def test_feed_throttle():
     assert state.feed("openat", container.id, 100.7, meta="b") is None
     # Different key, but inside the global gap since the last accepted entry.
     assert state.feed("exec", container.id, 100.2, meta="c") is None
+    # Lifecycle categories bypass both feed_gap and per-key throttle.
+    assert state.feed("create", container.id, 100.2, meta="img")
+    assert state.feed("delete", container.id, 100.2, meta="img")
     assert state.feed("exec", container.id, 100.4, meta="d")
 
 
@@ -48,6 +51,7 @@ async def _index_page(tmp_path):
         page = await response.text()
         assert '<span class="i18n-secondary" lang="ja">' in page
         assert "eBPF イベント" in page
+        assert '<option value="random">Random / ランダム</option>' in page
         assert '<option value="worker">Worker / ワーカー</option>' in page
         assert ('<option value="queue">Valkey queue / Valkey キュー</option>'
                 in page)
@@ -216,11 +220,7 @@ async def _lifecycle(tmp_path):
         assert worker["labels"]["com.suse.ebpf-demo"] == "true"
         assert worker["labels"]["com.suse.ebpf-demo.role"] == "worker"
         assert worker["networks"] == {"ebpf-demo": {}}
-        egress = next(spec for spec in fake.create_requests
-                      if spec["name"] == "egress-client")
-        assert egress["labels"]["com.suse.ebpf-demo.role"] == "egress-client"
-
-        backend.state.cap = backend.state.spawned() + 4
+        backend.state.cap = backend.state.spawned() + 5
         response = await client.post("/container", json={"template": "load-gen"})
         assert response.status == 201
         created = await response.json()
@@ -254,6 +254,12 @@ async def _lifecycle(tmp_path):
         assert response.status == 201
         assert (await response.json())["role"] == "worker"
 
+        response = await client.post("/container", json={"template": "random"})
+        assert response.status == 201
+        assert (await response.json())["role"] in {
+            "worker", "load-gen", "queue", "database"
+        }
+
         response = await client.post("/container", json={"template": "worker"})
         assert response.status == 429
 
@@ -273,11 +279,10 @@ async def _lifecycle(tmp_path):
         response = await client.post("/reset")
         assert response.status == 200
         names = {c.name for c in backend.state.containers.values()}
-        assert names == {"wan-sink", "egress-client", "valkey-queue",
-                         "postgres-db", "api-gateway", "image-worker-1",
-                         "traffic-gen"}
+        assert names == {"wan-sink", "valkey-queue", "postgres-db",
+                         "api-gateway", "image-worker-1", "traffic-gen"}
 
         results = await asyncio.gather(client.post("/reset"),
                                        client.post("/reset"))
         assert [r.status for r in results] == [200, 200]
-        assert len(fake.inventory) == 7
+        assert len(fake.inventory) == 6

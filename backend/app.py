@@ -3,6 +3,7 @@ import argparse
 import asyncio
 import ipaddress
 import json
+import random
 import sys
 import time
 
@@ -68,7 +69,7 @@ class Backend:
         self.template = (settings.frontend_dir / "index.html").read_text()
 
     def render(self) -> str:
-        return self.i18n.render(self.template, list(SPAWN_TEMPLATES))
+        return self.i18n.render(self.template, ["random", *SPAWN_TEMPLATES])
 
     # --- lifecycle ---------------------------------------------------------
 
@@ -152,6 +153,8 @@ class Backend:
         return f"{base}-{index}"
 
     async def spawn(self, template: str):
+        if template == "random":
+            template = random.choice(tuple(SPAWN_TEMPLATES))
         if template not in SPAWN_TEMPLATES:
             raise ValueError(f"unknown template {template!r}")
         async with self.lock:

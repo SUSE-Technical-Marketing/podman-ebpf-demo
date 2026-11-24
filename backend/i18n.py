@@ -29,9 +29,9 @@ EN = {
     "probe_active": "eBPF Probes Active",
     "probe_down": "Reconnecting...",
     "templates": {
+        "random": "Random",
         "worker": "Worker",
         "load-gen": "Load generator",
-        "egress-client": "Egress client",
         "queue": "Valkey queue",
         "database": "Postgres database",
     },
@@ -43,7 +43,6 @@ EN = {
         "database": "Database",
         "worker": "Worker",
         "internet": "Internet",
-        "egress-client": "Egress client",
     },
     "probes": {
         "openat": "open()",
