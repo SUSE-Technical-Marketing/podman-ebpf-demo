@@ -1,6 +1,5 @@
 """Container inventory, IP classification and the TCP edge model."""
 import ipaddress
-import os
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -29,16 +28,14 @@ class Edge:
 
 class State:
     def __init__(self, i18n, cap, edge_ttl, throttle, feed_gap=0.0,
-                 host_root="/", history=50):
+                 history=50):
         self.i18n = i18n
         self.cap = cap
         self.edge_ttl = edge_ttl
         self.throttle = throttle
         self.feed_gap = feed_gap
-        self.host_root = host_root
         self.containers: dict[str, Container] = {}
         self.ip_index: dict[str, str] = {}
-        self.mntns_index: dict[int, str] = {}
         self.edges: dict[tuple[str, str, int], Edge] = {}
         self.history = deque(maxlen=history)
         self.subnet = None
@@ -84,8 +81,6 @@ class State:
                 gone.add(INTERNET)
             self.containers.pop(container.id, None)
             self.ip_index.pop(container.ip, None)
-        self.mntns_index = {inode: cid for inode, cid in
-                            self.mntns_index.items() if cid not in gone}
 
         disconnects = []
         for key, edge in list(self.edges.items()):
@@ -123,23 +118,10 @@ class State:
     # --- container resolution ---------------------------------------------
 
     def resolve(self, event: dict):
-        """Container id for a traced event, mntns fallback included."""
-        runtime = event.get("runtime") or {}
-        cid = runtime.get("containerId")
-        mntns = event.get("mntns_id") or (event.get("proc") or {}).get("mntns_id")
-        if cid in self.containers:
-            if self.containers[cid].role == "internet":
-                return None
-            inode = mntns or _stat_mntns(self.host_root,
-                                         runtime.get("containerPid"))
-            if inode:
-                self.mntns_index[int(inode)] = cid
-            return cid
-        if mntns:
-            cid = self.mntns_index.get(int(mntns))
-            if cid and cid in self.containers and self.containers[cid].role != "internet":
-                return cid
-        return None
+        """Container id for a traced event."""
+        cid = (event.get("runtime") or {}).get("containerId")
+        container = self.containers.get(cid)
+        return cid if container and container.role != "internet" else None
 
     # --- TCP ---------------------------------------------------------------
 
@@ -292,12 +274,3 @@ def _in_subnet(addr: str, subnet) -> bool:
         return ipaddress.ip_address(addr) in subnet
     except ValueError:
         return False
-
-
-def _stat_mntns(host_root: str, pid):
-    if not pid:
-        return None
-    try:
-        return os.stat(f"{host_root}/proc/{pid}/ns/mnt").st_ino
-    except OSError:
-        return None

@@ -7,7 +7,7 @@
   - Bind address: `127.0.0.1:8080`
   - Podman socket: `/run/podman/podman.sock`
   - Network: `ebpf-demo`
-  - Host filesystem root: `HOST_ROOT` env (default `/`; the visualizer container gets `/host`, the same convention `ig` uses). Host `MemTotal` (`$HOST_ROOT/proc/meminfo`) and the `mntns` fallback under `$HOST_ROOT/proc/<pid>/ns/mnt` are read through it.
+  - Host filesystem root: `HOST_ROOT` env (default `/`; the visualizer container gets `/host`, the same convention `ig` uses). Host `MemTotal` (`$HOST_ROOT/proc/meminfo`) is read through it.
   - **Container cap**: Derived at startup from host `MemTotal`, subtracting a fixed reserve for the host, browser, visualizer, and core stack, dividing the remainder by the memory limit of the largest template (Postgres), and capping by the discovered subnet's usable IPv4 addresses. The result is the number of containers `POST /container` may add on top of the core stack.
 - **Server-side rendering (`backend/i18n.py`, `backend/app.py`)**:
   - Loads `backend/locales/<lang>.json` at startup.
@@ -29,13 +29,13 @@ Communicates over `/run/podman/podman.sock` via `aiohttp.UnixConnector`:
 Spawns 4 `ig run` subprocesses with a raised `asyncio` line buffer (above the 64 KiB default to handle large `top_tcp` frames), gadget tags matching the installed `ig` version, and `--runtimes podman --podman-socketpath /run/podman/podman.sock --pull=never --verify-image=false`:
 
 1. `trace_tcp`: JSON object per line (`type`: `connect` | `accept` | `close`, `src`, `dst`, `proc`, `runtime`, `timestamp`). Feeds `tcp_connect` / `tcp_close` events and eagerly registers active edges on `connect`.
-2. `top_tcp --map-fetch-interval 1000ms`: JSON array per line of per-interval connection deltas (`src`, `dst`, `sent_raw`, `received_raw`, `runtime`, `mntns_id`, `pid`, `comm`). Drives active TCP edges and `packet` events, including pre-existing pooled connections.
+2. `top_tcp --map-fetch-interval 1000ms`: JSON array per line of per-interval connection deltas (`src`, `dst`, `sent_raw`, `received_raw`). Drives active TCP edges and `packet` events, including pre-existing pooled connections.
 3. `trace_open --filter fname~^/tmp/jobs/`: JSON object per line (`fname`, `flags`, `proc`, `runtime`, `timestamp`). Filtered in `ig` (and verified in Python before JSON parsing) to `fname` under `/tmp/jobs/` and tracked demo containers, keeping startup and OS/library/database file bursts from flooding stdout or starving the event loop. Emits category `openat`.
 4. `trace_exec`: JSON object per line (`args`, `proc`, `runtime`, `timestamp`). Filtered to tracked demo containers; normalizes `ig`'s non-breaking space (`\u00a0`) separator in `args` to regular spaces. Emits category `exec`.
 
 **Feed categories**: `openat` (trace_open), `exec` (trace_exec), `tcp` (trace_tcp `connect`/`accept`), `close` (trace_tcp `close`), `create` and `delete` (Podman inventory diffs for non-`internet` containers). `trace_tcp` events that stay inside a container or hit dropped IPs produce no feed entry.
 
-**Container matching**: Matches `runtime.containerId` against Podman's 64-char container ID (ignoring `role == "internet"` so the offline `wan-sink` helper does not emit container-scoped eBPF entries). When it is empty, falls back to `mntns_id`: the tracer stats `$HOST_ROOT/proc/<runtime.containerPid>/ns/mnt` and caches the inode per container ID as events arrive.
+**Container matching**: Matches `runtime.containerId` against Podman's 64-char container ID (ignoring `role == "internet"` so the offline `wan-sink` helper does not emit container-scoped eBPF entries).
 
 **Crash-only supervision**: Drains both `stdout` and `stderr`, yielding periodically to the event loop when draining buffered stdout lines so no gadget burst can starve HTTP/WebSocket handlers. If any `ig` process or the Podman event stream exits unexpectedly, the backend exits non-zero so Podman restarts the container.
 

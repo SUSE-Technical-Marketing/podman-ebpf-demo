@@ -233,43 +233,12 @@ async def _events_feed(tmp_path):
             }))
         assert await recv_idle(ws) == []
 
-        # mntns resolution fallback: seed mntns via host_root/proc/<pid>/ns/mnt stat,
-        # then resolve an event with empty containerId via its mntns_id.
-        pid = 4242
-        ns_file = tmp_path / "host" / "proc" / str(pid) / "ns" / "mnt"
-        ns_file.parent.mkdir(parents=True)
-        ns_file.write_text("")
-        inode = os.stat(ns_file).st_ino
-        backend.state.mntns_index.clear()
-        await backend.ingest("trace_exec", json.dumps({
-            "args": "/bin/true",
-            "runtime": {"containerId": WORKER, "containerPid": pid},
-        }))
-        await backend.ingest("trace_exec", json.dumps({
-            "args": "/bin/echo\u00a0mntns-ok",
-            "mntns_id": inode,
-            "runtime": {"containerId": ""},
-        }))
-        # Also verify worker_mntns.txt inode fallback when cached from proc.mntns_id.
-        fixture_mntns = int(fixture("worker_mntns.txt").strip())
-        backend.state.mntns_index[fixture_mntns] = WORKER
-        await backend.ingest("trace_open", json.dumps({
-            "fname": "/tmp/jobs/mntns.dat",
-            "proc": {"mntns_id": fixture_mntns},
-            "runtime": {"containerId": ""},
-        }))
-        fallback = await recv_until(ws, lambda ms: len(ms) >= 3)
-        assert [m["meta"] for m in fallback] == [
-            "/bin/true", "/bin/echo mntns-ok", "/tmp/jobs/mntns.dat",
-        ]
-        assert all(m["container_id"] == WORKER for m in fallback)
-
         # History is bounded at maxlen=50 and replayed on a new WS /events connection.
         assert len(backend.state.history) == 50
         ws2 = await client.ws_connect("/events")
         snap2 = await ws2.receive_json()
         assert len(snap2["events"]) == 50
-        assert snap2["events"][-1]["meta"] == "/tmp/jobs/mntns.dat"
+        assert snap2["events"][-1] == tcp[-1]
         await ws2.close()
 
         response = await client.post("/container", json={"template": "worker"})
