@@ -23,8 +23,6 @@ EN = {
     "pause": "Pause",
     "resume": "Resume",
     "sources": "eBPF Sources",
-    "ip": "IP",
-    "image": "Image",
     "empty_feed": "Waiting for events...",
     "probe_active": "eBPF Probes Active",
     "probe_down": "Reconnecting...",

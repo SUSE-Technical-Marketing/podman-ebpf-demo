@@ -41,7 +41,7 @@ export class Feed {
 
     const probe = document.createElement("span");
     probe.className = "probe";
-    const label = entry.probe_label || { primary: entry.probe };
+    const label = entry.probe_label;
     probe.append(document.createTextNode(label.primary));
     if (label.secondary) {
       probe.append(document.createTextNode(" "));

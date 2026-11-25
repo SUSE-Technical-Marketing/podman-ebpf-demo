@@ -247,7 +247,6 @@ class State:
             "category": category,
             "container_id": container_id,
             "container_name": name or container.name,
-            "probe": category,
             "probe_label": self.i18n.dual_probe(category),
             "src": self.name_of(src) if src else None,
             "dst": self.name_of(dst) if dst else None,

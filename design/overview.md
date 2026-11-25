@@ -52,7 +52,6 @@ Visualizer (aiohttp + 4x ig run, --network=host --pid=host --cgroupns=host --pri
 ├── scripts/              # record-fixtures.sh
 ├── tests/                # Recorded fixtures, aiohttp integration tests, E2E smoke script
 ├── design/               # Current-state architecture & component design docs
-│   └── reference-ui.html # Static mockup of the intended look (not shipped)
 ├── Containerfile         # Visualizer image (SLE BCI Python + ig + baked oci-store)
 ├── Makefile              # test / smoke / image builds / fixture recording
 └── requirements.txt      # aiohttp + test dependencies for bare-metal runs

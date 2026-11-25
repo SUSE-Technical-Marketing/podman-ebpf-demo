@@ -10,8 +10,6 @@
   "pause": "一時停止",
   "resume": "再開",
   "sources": "eBPF ソース",
-  "ip": "IP",
-  "image": "イメージ",
   "empty_feed": "イベントを待機しています…",
   "probe_active": "eBPF プローブ稼働中",
   "probe_down": "再接続中…",

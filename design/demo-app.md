@@ -27,7 +27,7 @@ Every demo container carries labels `com.suse.ebpf-demo=true` and `com.suse.ebpf
 | `api-gateway` | `ebpf-demo-app` | `128 MiB` | `api-gateway` | `ThreadingHTTPServer` on `:8080`. Pushes job JSON to one of the queue instances on `:6379` (bounded via `LTRIM`) and records job rows in one of the database instances on `:5432`. |
 | `valkey-queue` | `suse/valkey:8.0` | `128 MiB` | `queue` | Job queue and cache on `:6379`. |
 | `postgres-db` | `suse/postgres:18` | `256 MiB` | `database` | Job status table on `:5432`, run with `POSTGRES_HOST_AUTH_METHOD=trust` and `tmpfs` on `/var/lib/pgsql/data` (SUSE's PGDATA path). |
-| `image-worker-1` | `ebpf-demo-app` | `128 MiB` | `worker` | Non-blocking `RPOP` from every queue instance (**TCP**) -> writes `/tmp/jobs/img_<id>.dat` (**`openat`**) -> runs `/usr/bin/sha256sum /tmp/jobs/img_<id>.dat` (**`execve`** + **`openat`**) -> unlinks temp file -> updates `postgres-db:5432` & `valkey-queue:6379` (**TCP**). |
+| `image-worker-1` | `ebpf-demo-app` | `128 MiB` | `worker` | Non-blocking `RPOP` from every queue instance (**TCP**) -> writes `/tmp/jobs/img_<id>.dat` (**`openat`**) -> runs `/usr/bin/sha256sum /tmp/jobs/img_<id>.dat` (**`execve`** + **`openat`**) -> unlinks temp file -> updates `postgres-db:5432` (**TCP**). |
 | `wan-sink` | `ebpf-demo-app` | `128 MiB` | `internet` | Minimal HTTP echo server on `:8443`. Rendered as the dark Pine `Internet` card; protected from deletion. |
 
 ## Selectable Templates (`POST /container`)

@@ -279,7 +279,7 @@ export class Topology {
       const link = this.links.get(key);
       if (link.src === id || link.dst === id ||
           (isInternet && (link.src === "internet" || link.dst === "internet"))) {
-        this.removeLink(key, true);
+        this.removeLink(key);
       }
     }
     if (this.internetId === id) this.internetId = null;
@@ -333,18 +333,7 @@ export class Topology {
   }
 
   resetLinks() {
-    for (const key of [...this.links.keys()]) this.removeLink(key, true);
-  }
-
-  reset() {
-    this.resetLinks();
-    for (const id of [...this.entries.keys()]) this.remove(id, { animate: false });
-    this.cardsEl.replaceChildren();
-    for (const dot of this.dots) dot.el.remove();
-    this.dots = [];
-    this.comets = [];
-    this.ebpfSvg.replaceChildren();
-    this.internetId = null;
+    for (const key of [...this.links.keys()]) this.removeLink(key);
   }
 
   nodeBox(node, { includeEntering = false } = {}) {
@@ -592,16 +581,15 @@ export class Topology {
       });
       this.linksSvg.append(el);
       this.links.set(key, { ...message, el, offset: null, path: null });
-      requestAnimationFrame(() => this.renderLinks());
     }
     this.renderLinks();
   }
 
   onDisconnect(message) {
-    this.removeLink(linkKey(message), false);
+    this.removeLink(linkKey(message));
   }
 
-  removeLink(key, immediate) {
+  removeLink(key) {
     const link = this.links.get(key);
     if (!link) return;
     this.links.delete(key);
@@ -609,8 +597,7 @@ export class Topology {
       if (dot.key === key) dot.el.remove();
     }
     this.dots = this.dots.filter((dot) => dot.key !== key);
-    link.el.setAttribute("opacity", 0);
-    setTimeout(() => link.el.remove(), immediate ? 0 : 320);
+    link.el.remove();
   }
 
   borderPoint(box, target) {

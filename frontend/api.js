@@ -3,14 +3,11 @@
 export function connectSocket(path, handlers) {
   let socket = null;
   let attempt = 0;
-  let timer = null;
-  let stopped = false;
 
   const schedule = () => {
-    if (stopped) return;
     const delay = Math.min(500 * 2 ** attempt, 5000);
     attempt += 1;
-    timer = setTimeout(open, delay);
+    setTimeout(open, delay);
   };
 
   const open = () => {
@@ -35,13 +32,6 @@ export function connectSocket(path, handlers) {
   };
 
   open();
-  return {
-    close() {
-      stopped = true;
-      clearTimeout(timer);
-      socket?.close();
-    },
-  };
 }
 
 async function request(method, url, body) {

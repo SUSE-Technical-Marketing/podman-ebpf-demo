@@ -13,7 +13,7 @@ for bin in podman curl ig; do
   if ! command -v "$bin" >/dev/null 2>&1; then
     echo "ERROR: missing required command: $bin" >&2
     if [[ "$bin" == "ig" ]]; then
-      echo 'Install ig (x86_64): IG_VER=v0.56.0 && curl -sL "https://github.com/inspektor-gadget/inspektor-gadget/releases/download/${IG_VER}/ig-linux-amd64-${IG_VER}.tar.gz" | tar -xz -C /usr/local/bin ig' >&2
+      echo 'Install ig (x86_64): IG_VER=v0.58.0 && curl -sL "https://github.com/inspektor-gadget/inspektor-gadget/releases/download/${IG_VER}/ig-linux-amd64-${IG_VER}.tar.gz" | tar -xz -C /usr/local/bin ig' >&2
     fi
     exit 1
   fi

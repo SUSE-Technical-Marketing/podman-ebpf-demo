@@ -23,7 +23,6 @@ GATEWAY_URL = os.environ.get("GATEWAY_URL", "http://api-gateway:8080/jobs")
 SINK_URL = os.environ.get("SINK_URL", "http://wan-sink:8443/")
 JOBS_DIR = "/tmp/jobs"
 QUEUE_KEY = "jobs"
-RESULTS_KEY = "results"
 QUEUE_LENGTH = 100
 PEER_LIMIT = 8
 DISCOVERY_INTERVAL = 10.0
@@ -223,15 +222,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self._send(200, f"{self.role} ok\n")
 
-    def do_POST(self):
-        self._send(200, "ok\n")
-
 
 class GatewayHandler(Handler):
     role = "api-gateway"
-
-    def do_GET(self):
-        self._send(200, "api-gateway ok\n")
 
     def do_POST(self):
         if not self.path.startswith("/jobs"):
@@ -299,16 +292,16 @@ def worker():
                 drop_peer(VALKEY_BASE, host)
                 continue
             if item:
-                jobs.append((host, item))
+                jobs.append(item)
         if not jobs:
             # Polling every queue keeps each queue's TCP edge alive.
             time.sleep(0.5)
             continue
-        for host, item in jobs:
-            _process(host, item)
+        for item in jobs:
+            _process(item)
 
 
-def _process(host, item):
+def _process(item):
     try:
         job = json.loads(item)
     except ValueError:
@@ -327,10 +320,6 @@ def _process(host, item):
         log("worker", f"file: {exc}")
         return
     db_execute("UPDATE jobs SET status = %s WHERE id = %s", ("done", job_id))
-    try:
-        valkey(host).rpush(RESULTS_KEY, job_id)
-    except Exception as exc:  # noqa: BLE001
-        log("worker", f"valkey: {exc}")
     sleep(0.4)
 
 
