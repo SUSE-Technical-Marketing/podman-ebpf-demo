@@ -59,6 +59,7 @@ class FakePodman:
         self.assign_ip = True
         self.fail_create = False
         self._queues = set()
+        self.events_subscribed = asyncio.Event()
         self._next_ip = 10
 
     async def start(self, socket_path):
@@ -116,6 +117,7 @@ class FakePodman:
         await response.prepare(request)
         queue = asyncio.Queue()
         self._queues.add(queue)
+        self.events_subscribed.set()
         try:
             while True:
                 event = await queue.get()
@@ -234,7 +236,8 @@ async def demo(lang="ja", max_containers=16, throttle=0.0, edge_ttl=5.0,
     try:
         await fake.start(socket_path)
         if start:
-            await backend.start()
+            await backend.prepare()
+            await backend.seed()
             client = TestClient(TestServer(create_app(backend)))
             await client.start_server()
         yield backend, client, fake
@@ -253,12 +256,9 @@ async def recv_until(ws, predicate, timeout=2.0):
     messages = []
     while not predicate(messages):
         remaining = deadline - loop.time()
-        if remaining <= 0:
-            raise AssertionError(
-                f"timed out after {timeout}s waiting for WS condition; "
-                f"got {len(messages)} messages: {messages[-5:]!r}"
-            )
         try:
+            if remaining <= 0:
+                raise asyncio.TimeoutError
             messages.append(await ws.receive_json(timeout=remaining))
         except asyncio.TimeoutError:
             raise AssertionError(

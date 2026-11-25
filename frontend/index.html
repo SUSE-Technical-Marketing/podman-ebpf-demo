@@ -19,11 +19,11 @@
     <div class="header-status">
       <div class="probe is-down" id="probe">
         <span class="dot" aria-hidden="true"></span>
-        <span class="probe-active">$lbl_probe_active</span>
-        <span class="probe-down">$lbl_probe_down</span>
+        <span class="probe-active">$probe_active</span>
+        <span class="probe-down">$probe_down</span>
       </div>
       <div class="counter">
-        <span>$lbl_containers</span>
+        <span>$containers</span>
         <strong id="container-count">0</strong>
       </div>
     </div>
@@ -37,28 +37,28 @@
         <svg class="layer" id="ebpf" aria-hidden="true"></svg>
         <div class="cards" id="cards"></div>
         <div class="sources" id="sources">
-          <span class="sources-label">$lbl_sources</span>
-          $sources
+          <span class="sources-label">$sources</span>
+          $source_badges
         </div>
       </div>
       <div class="controls">
         <label class="select-wrap">
-          <span>$lbl_template</span>
+          <span>$template</span>
           <select id="template" autocomplete="off">$template_options</select>
         </label>
-        <button id="btn-create" class="btn primary" type="button">$btn_create</button>
-        <button id="btn-destroy" class="btn danger" type="button" disabled>$btn_destroy</button>
-        <button id="btn-reset" class="btn" type="button">$btn_reset</button>
+        <button id="btn-create" class="btn primary" type="button">$create</button>
+        <button id="btn-destroy" class="btn danger" type="button" disabled>$destroy</button>
+        <button id="btn-reset" class="btn" type="button">$reset</button>
         <span class="notice" id="notice" role="status"></span>
       </div>
     </section>
 
     <aside class="feed-panel">
       <div class="feed-head">
-        <h2>$lbl_events</h2>
+        <h2>$events</h2>
       </div>
       <ul class="feed" id="feed">
-        <li class="feed-empty">$lbl_empty_feed</li>
+        <li class="feed-empty">$empty_feed</li>
       </ul>
     </aside>
   </main>

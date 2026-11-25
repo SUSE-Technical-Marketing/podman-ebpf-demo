@@ -9,7 +9,7 @@ import time
 import pytest
 from conftest import demo, fixture_lines, recv_idle, recv_until
 
-from backend.app import MAX_META, QUEUE_SIZE, Client, Hub, parse_args
+from backend.app import MAX_META, QUEUE_SIZE, Hub, parse_args
 from backend.config import CORE_IMAGES, Settings
 from backend.i18n import I18n
 from backend.ig_tracer import IgTracer, gadget_tag
@@ -103,17 +103,14 @@ def test_i18n_edge_cases():
 
 
 def test_hub_queue_overflow():
-    async def run():
-        hub = Hub()
-        client = Client(ws=None)
-        hub.add("events", client)
-        for index in range(QUEUE_SIZE + 5):
-            await hub.broadcast("events", {"seq": index})
-        assert client.queue.qsize() == QUEUE_SIZE
-        drained = [client.queue.get_nowait()["seq"] for _ in range(QUEUE_SIZE)]
-        assert drained == list(range(5, QUEUE_SIZE + 5))
-
-    asyncio.run(run())
+    hub = Hub()
+    queue = asyncio.Queue(maxsize=QUEUE_SIZE)
+    hub.add("events", queue)
+    for index in range(QUEUE_SIZE + 5):
+        hub.broadcast("events", {"seq": index})
+    assert queue.qsize() == QUEUE_SIZE
+    drained = [queue.get_nowait()["seq"] for _ in range(QUEUE_SIZE)]
+    assert drained == list(range(5, QUEUE_SIZE + 5))
 
 
 def test_index_page():
@@ -556,12 +553,12 @@ def test_startup_image_checks():
         missing_one = set(CORE_IMAGES) - {CORE_IMAGES[0]}
         async with demo(images=missing_one, start=False) as (backend, _, _):
             with pytest.raises(RuntimeError, match="missing demo images"):
-                await backend.start()
+                await backend.prepare()
 
         async with demo(start=False) as (backend, _, fake):
             fake.image_status[CORE_IMAGES[0]] = 500
             with pytest.raises(PodmanError, match="500"):
-                await backend.start()
+                await backend.prepare()
 
     asyncio.run(run())
 
@@ -573,12 +570,7 @@ def test_podman_events_stream():
             await ws.receive_json()
 
             watcher = asyncio.create_task(backend.watch_podman_events())
-            # Wait until watch_podman_events has subscribed to FakePodman.
-            for _ in range(50):
-                if fake._queues:
-                    break
-                await asyncio.sleep(0.01)
-            assert fake._queues
+            await asyncio.wait_for(fake.events_subscribed.wait(), timeout=2.0)
 
             # Replay recorded podman_events.jsonl (contains create, init, start, died, remove)
             # plus blank and malformed lines.

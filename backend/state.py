@@ -119,44 +119,28 @@ class State:
 
     # --- TCP ---------------------------------------------------------------
 
-    def observe_connect(self, event: dict, ts: float, now: float | None = None):
-        """trace_tcp connect: register/refresh the edge eagerly, emit a feed entry."""
+    def observe_tcp(self, event: dict, ts: float, now: float | None = None):
+        """trace_tcp connect/accept/close: update edge on connect, emit feed entry."""
+        kind = event.get("type")
+        if kind not in ("connect", "accept", "close"):
+            return None, []
         ends = self._ends(event)
         if ends is None:
             return None, []
-        seen_at = time.time() if now is None else now
         messages = []
-        if ends not in self.edges:
-            self.edges[ends] = Edge(*ends, last_seen=seen_at)
-            messages.append(self._connect(self.edges[ends]))
-        else:
-            self.edges[ends].last_seen = seen_at
-        src = self.resolve(event)
-        feed = None
-        if src:
-            feed = self.feed("tcp", src, ts, src=ends[0], dst=ends[1],
-                             port=ends[2])
-        return feed, messages
-
-    def observe_accept(self, event: dict, ts: float):
+        if kind == "connect":
+            seen_at = time.time() if now is None else now
+            if ends not in self.edges:
+                self.edges[ends] = Edge(*ends, last_seen=seen_at)
+                messages.append(self._connect(self.edges[ends]))
+            else:
+                self.edges[ends].last_seen = seen_at
         cid = self.resolve(event)
         if not cid:
-            return None
-        ends = self._ends(event)
-        if ends is None:
-            return None
-        return self.feed("tcp", cid, ts, src=ends[0], dst=ends[1],
-                         port=ends[2])
-
-    def observe_close(self, event: dict, ts: float):
-        cid = self.resolve(event)
-        if not cid:
-            return None
-        ends = self._ends(event)
-        if ends is None:
-            return None
-        return self.feed("close", cid, ts, src=ends[0], dst=ends[1],
-                         port=ends[2])
+            return None, messages
+        category = "close" if kind == "close" else "tcp"
+        return self.feed(category, cid, ts, src=ends[0], dst=ends[1],
+                         port=ends[2]), messages
 
     def observe_top_tcp(self, rows: list, ts: float) -> list:
         totals: dict[tuple[str, str, int], int] = {}
@@ -174,8 +158,7 @@ class State:
             if edge is None:
                 edge = Edge(*key, last_seen=ts)
                 self.edges[key] = edge
-                messages.append({"type": "connect", "src": edge.src,
-                                 "dst": edge.dst, "port": edge.port, "ts": ts})
+                messages.append(self._connect(edge))
             edge.bytes += byte_count
             edge.last_seen = ts
             messages.append({"type": "packet", "src": edge.src,

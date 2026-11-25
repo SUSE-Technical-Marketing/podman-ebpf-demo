@@ -28,28 +28,24 @@ class Hub:
     """One bounded queue per WebSocket; old telemetry is dropped when full."""
 
     def __init__(self):
-        self.channels = {"events": set(), "traffic": set()}
+        self.channels: dict[str, set[asyncio.Queue]] = {
+            "events": set(), "traffic": set(),
+        }
 
-    def add(self, channel, client):
-        self.channels[channel].add(client)
+    def add(self, channel, queue: asyncio.Queue):
+        self.channels[channel].add(queue)
 
-    def discard(self, channel, client):
-        self.channels[channel].discard(client)
+    def discard(self, channel, queue: asyncio.Queue):
+        self.channels[channel].discard(queue)
 
-    async def broadcast(self, channel, message):
-        for client in list(self.channels[channel]):
-            if client.queue.full():
+    def broadcast(self, channel, message):
+        for queue in list(self.channels[channel]):
+            if queue.full():
                 try:
-                    client.queue.get_nowait()
+                    queue.get_nowait()
                 except asyncio.QueueEmpty:
                     pass
-            client.queue.put_nowait(message)
-
-
-class Client:
-    def __init__(self, ws):
-        self.ws = ws
-        self.queue: asyncio.Queue = asyncio.Queue(maxsize=QUEUE_SIZE)
+            queue.put_nowait(message)
 
 
 class Backend:
@@ -91,16 +87,12 @@ class Backend:
         async with self.lock:
             await self._seed_locked()
 
-    async def start(self):
-        await self.prepare()
-        await self.seed()
-
     async def sync_inventory(self):
         async with self._sync_lock:
             containers = await self.podman.containers()
             created, deleted, disconnects = self.state.sync(containers)
             for container in created:
-                await self.hub.broadcast("events", {
+                self.hub.broadcast("events", {
                     "type": "container_create",
                     "container": self.state.container_payload(container),
                 })
@@ -108,20 +100,20 @@ class Backend:
                     entry = self.state.feed("create", container.id, time.time(),
                                             meta=container.image)
                     if entry:
-                        await self.hub.broadcast("events", entry)
+                        self.hub.broadcast("events", entry)
             for container in deleted:
                 if container.role != "internet":
                     entry = self.state.feed("delete", container.id, time.time(),
                                             name=container.name,
                                             meta=container.image)
                     if entry:
-                        await self.hub.broadcast("events", entry)
-                await self.hub.broadcast("events", {
+                        self.hub.broadcast("events", entry)
+                self.hub.broadcast("events", {
                     "type": "container_delete",
                     "container": self.state.container_payload(container),
                 })
             for message in disconnects:
-                await self.hub.broadcast("traffic", message)
+                self.hub.broadcast("traffic", message)
 
     async def watch_podman_events(self):
         async for event in self.podman.events():
@@ -130,7 +122,7 @@ class Backend:
 
     async def tick(self, now: float | None = None):
         for message in self.state.tick(time.time() if now is None else now):
-            await self.hub.broadcast("traffic", message)
+            self.hub.broadcast("traffic", message)
 
     async def ticker(self):
         while True:
@@ -139,15 +131,16 @@ class Backend:
 
     # --- mutations ---------------------------------------------------------
 
+    async def _launch(self, spec, name: str):
+        created = await self.podman.create(spec, name)
+        await self.podman.start(created)
+        container = await wait_for_container(self.podman, name)
+        await self.sync_inventory()
+        return container
+
     async def _seed_one(self, core):
         await self.podman.delete(core.name)
-        created = await self.podman.create(
-            name=core.name, image=core.image, role=core.role,
-            memory_mb=core.memory_mb, command=core.command,
-            env=core.env, tmpfs=core.tmpfs)
-        await self.podman.start(created)
-        await wait_for_container(self.podman, core.name)
-        await self.sync_inventory()
+        await self._launch(core, core.name)
 
     async def _seed_locked(self):
         present = {c.name for c in self.state.containers.values()}
@@ -173,15 +166,9 @@ class Backend:
                 raise CapReached("container cap reached")
             spec = SPAWN_TEMPLATES[template]
             name = self._next_name(spec.name)
-            created = await self.podman.create(
-                name=name, image=spec.image, role=spec.role,
-                memory_mb=spec.memory_mb, command=spec.command,
-                env=spec.env, tmpfs=spec.tmpfs)
-            await self.podman.start(created)
-            container = await wait_for_container(self.podman, name)
+            container = await self._launch(spec, name)
             if container is None:
                 raise PodmanError(f"{name} did not get an address")
-            await self.sync_inventory()
             return container
 
     async def destroy(self, container_id: str) -> bool:
@@ -217,46 +204,36 @@ class Backend:
         if gadget == "top_tcp":
             rows = payload if isinstance(payload, list) else []
             for message in self.state.observe_top_tcp(rows, time.time()):
-                await self.hub.broadcast("traffic", message)
+                self.hub.broadcast("traffic", message)
             return
 
         if gadget == "trace_tcp":
-            event = payload
-            ts = _ts(event)
-            kind = event.get("type")
-            messages = []
-            if kind == "connect":
-                feed, messages = self.state.observe_connect(
-                    event, ts, now=time.time())
-            elif kind == "accept":
-                feed = self.state.observe_accept(event, ts)
-            else:
-                feed = self.state.observe_close(event, ts)
+            feed, messages = self.state.observe_tcp(
+                payload, _ts(payload), now=time.time())
             if feed:
-                await self.hub.broadcast("events", feed)
+                self.hub.broadcast("events", feed)
             for message in messages:
-                await self.hub.broadcast("traffic", message)
+                self.hub.broadcast("traffic", message)
             return
 
         if gadget == "trace_open":
             container_id = self.state.resolve(payload)
             fname = payload.get("fname") or ""
             if container_id and fname.startswith("/tmp/jobs/"):
-                await self._feed("openat", container_id, _ts(payload), fname)
+                self._feed("openat", container_id, _ts(payload), fname)
             return
 
         if gadget == "trace_exec":
             container_id = self.state.resolve(payload)
             args = (payload.get("args") or "").replace("\u00a0", " ")
             if container_id and args:
-                await self._feed("exec", container_id, _ts(payload),
-                                 args[:MAX_META])
+                self._feed("exec", container_id, _ts(payload), args[:MAX_META])
             return
 
-    async def _feed(self, category, container_id, ts, meta):
+    def _feed(self, category, container_id, ts, meta):
         payload = self.state.feed(category, container_id, ts, meta=meta)
         if payload:
-            await self.hub.broadcast("events", payload)
+            self.hub.broadcast("events", payload)
 
     def events_snapshot(self) -> dict:
         return {"type": "snapshot",
@@ -286,23 +263,23 @@ async def _ws(request, channel, snapshot):
     backend = request.app[BACKEND]
     ws = web.WebSocketResponse(heartbeat=15.0)
     await ws.prepare(request)
-    client = Client(ws)
-    backend.hub.add(channel, client)
+    queue: asyncio.Queue = asyncio.Queue(maxsize=QUEUE_SIZE)
+    backend.hub.add(channel, queue)
     await ws.send_json(snapshot(backend))
-    sender = asyncio.create_task(_send_loop(ws, client))
+    sender = asyncio.create_task(_send_loop(ws, queue))
     try:
         async for message in ws:
             if message.type in (WSMsgType.ERROR, WSMsgType.CLOSE):
                 break
     finally:
         sender.cancel()
-        backend.hub.discard(channel, client)
+        backend.hub.discard(channel, queue)
     return ws
 
 
-async def _send_loop(ws, client):
+async def _send_loop(ws, queue: asyncio.Queue):
     while True:
-        message = await client.queue.get()
+        message = await queue.get()
         try:
             await ws.send_json(message)
         except (ConnectionResetError, RuntimeError):

@@ -118,22 +118,9 @@ class I18n:
             f'{self.html("probes", category)}</span>'
             for category in SOURCE_BADGES
         )
-        values = {
-            "title": self.html("title"),
-            "subtitle": self.html("subtitle"),
-            "lbl_containers": self.html("containers"),
-            "lbl_events": self.html("events"),
-            "lbl_template": self.html("template"),
-            "btn_create": self.html("create"),
-            "btn_destroy": self.html("destroy"),
-            "btn_reset": self.html("reset"),
-            "lbl_sources": self.html("sources"),
-            "lbl_empty_feed": self.html("empty_feed"),
-            "lbl_probe_active": self.html("probe_active"),
-            "lbl_probe_down": self.html("probe_down"),
-            "template_options": options,
-            "sources": sources,
-        }
+        values = {k: self.html(k) for k, v in EN.items() if isinstance(v, str)}
+        values["template_options"] = options
+        values["source_badges"] = sources
         return Template(template_text).substitute(values)
 
 

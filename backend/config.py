@@ -1,5 +1,5 @@
 """Operational parameters. Everything the operator can tune lives here."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 APP_IMAGE = "localhost/ebpf-demo-app:latest"
@@ -27,20 +27,6 @@ class ContainerSpec:
     tmpfs: str | None = None
 
 
-CORE_STACK = (
-    ContainerSpec("wan-sink", APP_IMAGE, "internet", WORKER_MB,
-                  ("python3", "/app/app.py", "internet")),
-    ContainerSpec("valkey-queue", VALKEY_IMAGE, "queue", WORKER_MB),
-    ContainerSpec("postgres-db", POSTGRES_IMAGE, "database", DB_MB,
-                  env=("POSTGRES_HOST_AUTH_METHOD=trust",), tmpfs=PGDATA),
-    ContainerSpec("api-gateway", APP_IMAGE, "api-gateway", WORKER_MB,
-                  ("python3", "/app/app.py", "api-gateway")),
-    ContainerSpec("image-worker-1", APP_IMAGE, "worker", WORKER_MB,
-                  ("python3", "/app/app.py", "worker")),
-    ContainerSpec("traffic-gen", APP_IMAGE, "traffic-gen", WORKER_MB,
-                  ("python3", "/app/app.py", "traffic-gen")),
-)
-
 SPAWN_TEMPLATES = {
     "worker": ContainerSpec("image-worker", APP_IMAGE, "worker", WORKER_MB,
                             ("python3", "/app/app.py", "worker")),
@@ -51,6 +37,18 @@ SPAWN_TEMPLATES = {
                               env=("POSTGRES_HOST_AUTH_METHOD=trust",),
                               tmpfs=PGDATA),
 }
+
+CORE_STACK = (
+    ContainerSpec("wan-sink", APP_IMAGE, "internet", WORKER_MB,
+                  ("python3", "/app/app.py", "internet")),
+    SPAWN_TEMPLATES["queue"],
+    SPAWN_TEMPLATES["database"],
+    ContainerSpec("api-gateway", APP_IMAGE, "api-gateway", WORKER_MB,
+                  ("python3", "/app/app.py", "api-gateway")),
+    replace(SPAWN_TEMPLATES["worker"], name="image-worker-1"),
+    ContainerSpec("traffic-gen", APP_IMAGE, "traffic-gen", WORKER_MB,
+                  ("python3", "/app/app.py", "traffic-gen")),
+)
 
 CORE_IMAGES = tuple(dict.fromkeys(c.image for c in CORE_STACK))
 DEFAULT_MAX_CONTAINERS = 16

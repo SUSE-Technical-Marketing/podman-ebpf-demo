@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 import aiohttp
 
-from .config import LABEL_DEMO, LABEL_ROLE
+from .config import ContainerSpec, LABEL_DEMO, LABEL_ROLE
 from .state import Container
 
 # aiohttp needs an absolute URL even when the connector is a Unix socket; the
@@ -97,33 +97,35 @@ class Podman:
 
     # --- mutations ---------------------------------------------------------
 
-    async def create(self, *, name, image, role, memory_mb, command=(),
-                     env=(), tmpfs=None) -> str:
-        spec = {
-            "name": name,
-            "image": image,
-            "labels": {LABEL_DEMO: "true", LABEL_ROLE: role},
+    async def create(self, spec: ContainerSpec,
+                     name: str | None = None) -> str:
+        container_name = name or spec.name
+        payload = {
+            "name": container_name,
+            "image": spec.image,
+            "labels": {LABEL_DEMO: "true", LABEL_ROLE: spec.role},
             "networks": {self.settings.network: {}},
             "resource_limits": {
-                "memory": {"limit": memory_mb * 1024 * 1024},
+                "memory": {"limit": spec.memory_mb * 1024 * 1024},
             },
         }
-        if command:
-            spec["command"] = list(command)
-        if env:
-            spec["env"] = dict(var.split("=", 1) for var in env)
-        if tmpfs:
-            spec["mounts"] = [{
+        if spec.command:
+            payload["command"] = list(spec.command)
+        if spec.env:
+            payload["env"] = dict(var.split("=", 1) for var in spec.env)
+        if spec.tmpfs:
+            payload["mounts"] = [{
                 "type": "tmpfs",
                 "source": "tmpfs",
-                "destination": tmpfs,
+                "destination": spec.tmpfs,
                 "options": ["rw", "nosuid", "nodev", "size=128m"],
             }]
         async with self.session.post(f"{BASE}/v4.0.0/libpod/containers/create",
-                                     json=spec) as resp:
+                                     json=payload) as resp:
             body = await resp.text()
             if resp.status not in (200, 201):
-                raise PodmanError(f"create {name} failed ({resp.status}): {body}")
+                raise PodmanError(
+                    f"create {container_name} failed ({resp.status}): {body}")
             data = json.loads(body)
         return data["Id"]
 
