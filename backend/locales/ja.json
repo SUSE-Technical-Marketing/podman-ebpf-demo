@@ -7,8 +7,6 @@
   "create": "コンテナ作成",
   "destroy": "コンテナ削除",
   "reset": "デモをリセット",
-  "pause": "一時停止",
-  "resume": "再開",
   "sources": "eBPF ソース",
   "empty_feed": "イベントを待機しています…",
   "probe_active": "eBPF プローブ稼働中",

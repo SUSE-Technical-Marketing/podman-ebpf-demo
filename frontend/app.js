@@ -11,12 +11,8 @@ const destroyBtn = document.getElementById("btn-destroy");
 const createBtn = document.getElementById("btn-create");
 const resetBtn = document.getElementById("btn-reset");
 const templateSelect = document.getElementById("template");
-const pauseBtn = document.getElementById("btn-pause");
 
 const socketState = { events: false, traffic: false };
-let paused = false;
-let pendingEvents = [];
-let pendingTraffic = [];
 
 function setSocketState(name, up) {
   socketState[name] = up;
@@ -85,62 +81,14 @@ function handleTrafficMessage(message) {
   else if (message.type === "disconnect") topology.onDisconnect(message);
 }
 
-function setPaused(next) {
-  if (paused === next) return;
-  paused = next;
-  pauseBtn.classList.toggle("is-paused", paused);
-  document.body.classList.toggle("is-paused", paused);
-  if (paused) {
-    feed.setPaused(true);
-    topology.setPaused(true);
-    return;
-  }
-  topology.setPaused(false);
-  const events = pendingEvents.splice(0);
-  const traffic = pendingTraffic.splice(0);
-  const bufferedFeed = feed.takePending();
-  feed.setPaused(false);
-  for (const message of events) handleEventMessage(message);
-  for (const message of traffic) handleTrafficMessage(message);
-  for (const entry of bufferedFeed) feed.add(entry);
-}
-
-pauseBtn.addEventListener("click", () => setPaused(!paused));
-
 connectSocket("/events", {
   onStatus: (up) => setSocketState("events", up),
-  onMessage: (message) => {
-    if (!paused) {
-      handleEventMessage(message);
-      return;
-    }
-    if (message.type === "ebpf") {
-      feed.add(message);
-      return;
-    }
-    if (message.type === "snapshot") {
-      pendingEvents = [message];
-      feed.clearPending();
-      return;
-    }
-    pendingEvents.push(message);
-  },
+  onMessage: handleEventMessage,
 });
 
 connectSocket("/traffic", {
   onStatus: (up) => setSocketState("traffic", up),
-  onMessage: (message) => {
-    if (!paused) {
-      handleTrafficMessage(message);
-      return;
-    }
-    if (message.type === "packet") return;
-    if (message.type === "snapshot") {
-      pendingTraffic = [message];
-      return;
-    }
-    pendingTraffic.push(message);
-  },
+  onMessage: handleTrafficMessage,
 });
 
 createBtn.addEventListener("click", async () => {

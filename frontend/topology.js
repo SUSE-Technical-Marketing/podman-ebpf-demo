@@ -104,8 +104,6 @@ export class Topology {
     this.cometLast = new Map();
     this.internetId = null;
     this.selected = null;
-    this.paused = false;
-    this.pausedAt = 0;
     this.rafActive = false;
     this.gradientId = 0;
     this.step = this.step.bind(this);
@@ -124,19 +122,6 @@ export class Topology {
     }));
     defs.append(marker);
     this.linksSvg.append(defs);
-  }
-
-  setPaused(paused) {
-    if (this.paused === paused) return;
-    this.paused = paused;
-    if (paused) {
-      this.pausedAt = performance.now();
-    } else {
-      const delta = performance.now() - this.pausedAt;
-      for (const dot of this.dots) dot.start += delta;
-      for (const comet of this.comets) comet.started += delta;
-      if (this.dots.length || this.comets.length) this.ensureLoop();
-    }
   }
 
   bounds() {
@@ -516,7 +501,6 @@ export class Topology {
       this.place(entry);
     }
     this.renderLinks();
-    if (this.paused) this.repositionFrozen();
   }
 
   bindDrag(entry) {
@@ -542,7 +526,6 @@ export class Topology {
       }, this.cardSize(entry));
       this.place(entry);
       this.renderLinks();
-      if (this.paused) this.repositionFrozen();
     });
     const stop = (event) => {
       if (!entry.dragging) return;
@@ -736,7 +719,7 @@ export class Topology {
       link = this.links.get(key);
       if (!link) return;
     }
-    if (this.paused || document.hidden || this.dots.length > MAX_DOTS) return;
+    if (document.hidden || this.dots.length > MAX_DOTS) return;
     const bytes = Math.max(1, message.bytes || 1);
     const count = bytes >= 1024 ? 2 : 1;
     const radius = Math.min(4.5, 2.2 + Math.log10(bytes + 1) * 0.55);
@@ -758,33 +741,12 @@ export class Topology {
   }
 
   ensureLoop() {
-    if (this.rafActive || this.paused) return;
+    if (this.rafActive) return;
     this.rafActive = true;
     requestAnimationFrame(this.step);
   }
 
-  repositionFrozen() {
-    const now = this.pausedAt;
-    for (const dot of this.dots) {
-      const t = (now - dot.start - dot.delay) / dot.duration;
-      if (t < 0 || t >= 1) continue;
-      const path = dot.link.path || this.computePath(dot.link);
-      if (!path) continue;
-      const point = quadPoint(path.pa, path.pc, path.pb, t);
-      dot.el.setAttribute("cx", point.x);
-      dot.el.setAttribute("cy", point.y);
-    }
-    for (const comet of this.comets) {
-      const t = Math.min(1, Math.max(0, (now - comet.started) / comet.duration));
-      this.paintComet(comet, t);
-    }
-  }
-
   step(now) {
-    if (this.paused) {
-      this.rafActive = false;
-      return;
-    }
     const aliveDots = [];
     for (const dot of this.dots) {
       const t = (now - dot.start - dot.delay) / dot.duration;
@@ -847,7 +809,7 @@ export class Topology {
 
   pulse(category, nodeId) {
     const badge = this.pulseBadge(category);
-    if (!badge || this.paused || document.hidden) return;
+    if (!badge || document.hidden) return;
     const key = category + "|" + nodeId;
     const now = performance.now();
     if (now - (this.cometLast.get(key) || 0) < 800) return;

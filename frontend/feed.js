@@ -1,36 +1,16 @@
 // Rolling eBPF feed. Dynamic text is always set with textContent.
 
 const MAX_ITEMS = 120;
-const MAX_PENDING = 100;
 
 export class Feed {
   constructor(list) {
     this.list = list;
     this.empty = list.querySelector(".feed-empty");
-    this.paused = false;
-    this.pending = [];
     this.count = 0;
-  }
-
-  setPaused(paused) {
-    this.paused = paused;
-  }
-
-  clearPending() {
-    this.pending.length = 0;
-  }
-
-  takePending() {
-    return this.pending.splice(0);
   }
 
   add(entry) {
     if (!entry || entry.type !== "ebpf") return;
-    if (this.paused) {
-      this.pending.push(entry);
-      if (this.pending.length > MAX_PENDING) this.pending.shift();
-      return;
-    }
     this.render(entry);
   }
 
@@ -77,7 +57,6 @@ export class Feed {
   replace(entries) {
     this.list.replaceChildren();
     this.count = 0;
-    this.pending.length = 0;
     for (const entry of entries) this.render(entry);
     if (!this.count && this.empty) this.list.append(this.empty);
   }

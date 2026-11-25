@@ -26,7 +26,7 @@
   - **Topology Stage**: Draggable container cards layered with SVG groups for TCP arrows (`links`) and TCP packet dots (`packets`) behind cards, and eBPF event comets (`ebpf`) above non-dragged cards (below the sources bar and any actively dragged card) so comets remain visible across the stage.
   - **Bottom eBPF Sources Bar** (inside stage bottom): 6 live source badges—`openat()`, `exec()`, `create`, `tcp`, `close()`, `delete`—acting as visual launch origins for incoming eBPF events.
   - **Lifecycle Controls Bar**: Server-rendered template `<select autocomplete="off">` (defaulting to `random` with `selected`), **Create Container**, **Destroy Container** (enabled for any selected non-Internet container), and **Reset Demo**.
-- **Right Sidebar**: Bounded rolling eBPF event feed with a Pause/Resume toggle that pauses the entire UI.
+- **Right Sidebar**: Bounded rolling eBPF event feed.
 
 ## Container Cards & Positioning (`topology.js`)
 
@@ -54,8 +54,7 @@
 - **Create animation (`container_create`)**: Mounts the new container card hidden at `scale(0)` (suppressing TCP arrows to/from it until visible), pulses the `create` badge, and flies a `create` comet to the card's target center. On arrival, the card pops up from nothing (`scale(0) -> scale(1)`), flashes its border, and renders its links. The `Internet` node (`role === "internet"`), snapshot reconciliation, and hidden tabs skip the animation so cards appear immediately.
 - **Destroy animation (`container_delete`)**: Immediately frees the container's inventory slot, clears its links and selection, disables pointer events on the card, pulses the `delete` badge, and flies a `delete` comet to the card's center. On arrival, the card shrinks into nothing (`scale(1) -> scale(0)`) and is removed from the DOM. The `Internet` node (`role === "internet"`), snapshot reconciliation, resets, and hidden tabs remove immediately.
 
-## Whole-UI Pause, Feed & Reconnect (`app.js`, `feed.js`, `api.js`)
+## Feed & Reconnect (`app.js`, `feed.js`, `api.js`)
 
 - The feed prepends color-coded entries (server-translated probe label with a matching secondary span, timestamp, `src -> dst` when set, metadata text) and caps DOM length.
-- **Whole-UI Pause/Resume**: Clicking the top-right Pause button freezes the entire UI—`app.js` coordinates `Feed` and `Topology` and toggles `.is-paused` on the button and `<body>` (pausing CSS pulse animations). In-flight packet dots and comets freeze in place and shift their animation clocks on resume so they continue smoothly. While paused, transient `packet` messages are dropped and new telemetry comets are suppressed, `ebpf` entries buffer in `Feed`, and structural `/events` and `/traffic` updates (`snapshot`, `container_create`, `container_delete`, `connect`, `disconnect`) buffer (with any new `snapshot` superseding earlier buffered entries on that socket) and replay on resume. Dragging a card while paused still updates its links and frozen dots/comets.
 - `api.js` reconnects both WebSockets with backoff, reflects connection state in the header badge, and rehydrates from each socket's initial `snapshot`.

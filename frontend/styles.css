@@ -309,8 +309,6 @@ body {
 .source-badge[data-category="delete"] { color: #c2491a; }
 
 .source-badge.pulse { animation: badge-pulse 500ms ease; }
-body.is-paused .probe .dot,
-body.is-paused .source-badge.pulse { animation-play-state: paused; }
 
 /* controls */
 .controls {
@@ -347,10 +345,6 @@ select {
 .btn.primary { background: var(--jungle); border-color: var(--jungle); color: var(--pine); }
 .btn.danger { color: #b03a10; border-color: #f0b79c; }
 .btn.danger:hover:not(:disabled) { background: var(--persimmon); border-color: var(--persimmon); color: var(--white); }
-.btn.small { padding: 4px 10px; font-size: 12px; }
-.btn .when-paused { display: none; }
-.btn.is-paused .when-running { display: none; }
-.btn.is-paused .when-paused { display: inline; }
 
 .notice { color: var(--ink-soft); min-height: 18px; }
 
@@ -364,10 +358,6 @@ select {
 }
 
 .feed-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   padding: 14px 16px;
   border-bottom: 1px solid var(--line);
 }
