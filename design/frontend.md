@@ -12,12 +12,12 @@
 | Token | Hex | Usage |
 | :--- | :--- | :--- |
 | Pine | `#0c322c` | Header, `Internet` card, container role icons |
-| Jungle | `#30ba78` | Active status dots, muted TCP arrows and packet dots, `openat` / `close()` accents, primary button |
+| Jungle | `#30ba78` | Active status dots, muted TCP arrows and packet dots, `openat` accents, primary button (darker shade `#1f7a4f` for `close()`) |
 | Mint | `#90ebcd` | Header secondary text, `Internet` globe icon & subtle accents |
 | Fog / White | `#efefef` / `#ffffff` | Stage background & container cards |
 | Waterhole | `#2453ff` | `tcp` eBPF dots & badges |
 | Midnight | `#192072` | `exec()` eBPF dots & badges |
-| Persimmon | `#fe7c3f` | `create` / `delete` eBPF dots, destructive actions, reconnect warning |
+| Persimmon | `#fe7c3f` | `create` eBPF dots, destructive actions, reconnect warning (darker shade `#c2491a` for `delete`) |
 
 ## Layout
 

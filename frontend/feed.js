@@ -2,6 +2,19 @@
 
 const MAX_ITEMS = 120;
 
+export function renderDual(el, label) {
+  el.replaceChildren();
+  el.append(document.createTextNode(label.primary || ""));
+  if (label.secondary) {
+    el.append(document.createTextNode(" "));
+    const secondary = document.createElement("span");
+    secondary.className = "i18n-secondary";
+    secondary.lang = label.lang;
+    secondary.textContent = label.secondary;
+    el.append(secondary);
+  }
+}
+
 export class Feed {
   constructor(list) {
     this.list = list;
@@ -21,16 +34,7 @@ export class Feed {
 
     const probe = document.createElement("span");
     probe.className = "probe";
-    const label = entry.probe_label;
-    probe.append(document.createTextNode(label.primary));
-    if (label.secondary) {
-      probe.append(document.createTextNode(" "));
-      const secondary = document.createElement("span");
-      secondary.className = "i18n-secondary";
-      secondary.lang = label.lang;
-      secondary.textContent = label.secondary;
-      probe.append(secondary);
-    }
+    renderDual(probe, entry.probe_label);
 
     const target = document.createElement("span");
     target.className = "target";
