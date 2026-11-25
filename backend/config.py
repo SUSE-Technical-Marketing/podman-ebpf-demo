@@ -1,6 +1,4 @@
 """Operational parameters. Everything the operator can tune lives here."""
-import ipaddress
-import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -55,18 +53,17 @@ SPAWN_TEMPLATES = {
 }
 
 CORE_IMAGES = tuple(dict.fromkeys(c.image for c in CORE_STACK))
-HOST_RESERVE_MB = 2048
+DEFAULT_MAX_CONTAINERS = 16
 
 
 @dataclass(frozen=True)
 class Settings:
     lang: str = "ja"
+    max_containers: int = DEFAULT_MAX_CONTAINERS
     bind: str = "127.0.0.1"
     port: int = 8080
     podman_socket: str = "/run/podman/podman.sock"
     network: str = "ebpf-demo"
-    host_root: str = field(
-        default_factory=lambda: os.environ.get("HOST_ROOT", "/").rstrip("/") or "/")
     frontend_dir: Path = field(
         default_factory=lambda: Path(__file__).resolve().parent.parent / "frontend")
     # Minimum gap between two feed entries of the same (category, container).
@@ -78,26 +75,3 @@ class Settings:
     edge_ttl: float = 5.0
     # Tests drive the parsers directly instead of spawning ig.
     ig_enabled: bool = True
-
-
-def parse_memtotal_mb(meminfo: str) -> int:
-    for line in meminfo.splitlines():
-        if line.startswith("MemTotal:"):
-            return int(line.split()[1]) // 1024
-    raise ValueError("MemTotal missing from /proc/meminfo")
-
-
-def compute_cap(memtotal_mb: int, subnet: ipaddress.IPv4Network) -> int:
-    """How many containers POST /container may add on top of the core stack."""
-    core_mb = sum(c.memory_mb for c in CORE_STACK)
-    # Budget for the largest template, so a row of postgres spawns cannot
-    # over-commit the memory the reserve was meant to protect.
-    per_container = max(c.memory_mb for c in SPAWN_TEMPLATES.values())
-    by_memory = (memtotal_mb - HOST_RESERVE_MB - core_mb) // per_container
-    usable_ips = subnet.num_addresses - 2 - 1  # network, broadcast, gateway
-    by_ips = usable_ips - len(CORE_STACK)
-    return max(0, min(by_memory, by_ips))
-
-
-def read_host_memtotal_mb(host_root: str) -> int:
-    return parse_memtotal_mb(Path(host_root, "proc/meminfo").read_text())

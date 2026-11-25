@@ -23,7 +23,7 @@ podman network exists ebpf-demo \
 
 podman run -d --replace --restart=always --name ebpf-demo-visualizer \
   --privileged --pid=host --cgroupns=host --network=host \
-  -e HOST_ROOT=/host -v /:/host \
+  -v /:/host \
   -v /run/podman:/run/podman --pull=never \
   "$VISUALIZER" --lang "$LANG_CODE"
 

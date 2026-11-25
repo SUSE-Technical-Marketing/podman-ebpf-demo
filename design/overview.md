@@ -7,7 +7,7 @@ This is a conference-booth tech demo for Podman and eBPF on Linux. It visualizes
 Scope constraints:
 
 - **Simplicity over security**: Localhost-only (`127.0.0.1:8080`), single consumer (the local browser), no authentication or rate-limiting middleware.
-- **Cannot brick the host**: Only containers labeled `com.suse.ebpf-demo=true` can be deleted (non-demo IDs return `404`). Demo containers run with explicit memory limits, and the maximum container count is derived from host memory and subnet capacity.
+- **Cannot brick the host**: Only containers labeled `com.suse.ebpf-demo=true` can be deleted (non-demo IDs return `404`). Demo containers run with explicit memory limits, and total demo containers are bounded by `--max-containers` (default `16`, clamped to subnet capacity).
 - **Offline-first (`x86_64`)**: Zero runtime internet required—no CDNs, no runtime image pulls, pre-baked Inspektor Gadget OCI store, and a local `wan-sink` container so external traffic works offline as well as online.
 - **Target OS**: SLE 15 SP7+ (Podman 4.9.5, netavark/aardvark-dns 1.12.2, kernel 6.4+) and openSUSE Tumbleweed. No Quadlets (unsupported on SLE 15).
 

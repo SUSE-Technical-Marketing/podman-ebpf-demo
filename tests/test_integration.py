@@ -1,6 +1,5 @@
 """Integration tests: real app, real parsers, recorded fixtures."""
 import asyncio
-import ipaddress
 import json
 import os
 import stat
@@ -8,10 +7,10 @@ import sys
 import time
 
 import pytest
-from conftest import demo, fixture, fixture_lines, recv_idle, recv_until
+from conftest import demo, fixture_lines, recv_idle, recv_until
 
-from backend.app import MAX_META, QUEUE_SIZE, Client, Hub
-from backend.config import CORE_IMAGES, Settings, compute_cap, parse_memtotal_mb
+from backend.app import MAX_META, QUEUE_SIZE, Client, Hub, parse_args
+from backend.config import CORE_IMAGES, Settings
 from backend.i18n import I18n
 from backend.ig_tracer import IgTracer, gadget_tag
 from backend.podman import PodmanError
@@ -22,17 +21,33 @@ SERVER = "e31398d8b06b546f712d8eb627c724458213d2305cc3809d58f5f1942ce06079"
 CONCRETE_ROLES = {"worker", "load-gen", "queue", "database"}
 
 
-def test_memory_cap_derivation():
-    memtotal = parse_memtotal_mb(fixture("proc_meminfo.txt"))
-    assert memtotal == 4096
-    assert compute_cap(memtotal, ipaddress.ip_network("10.89.0.0/24")) == 4
-    assert compute_cap(2048, ipaddress.ip_network("10.89.0.0/24")) == 0
-    assert compute_cap(65536, ipaddress.ip_network("10.89.0.0/30")) == 0
-    # /28 has 16 - 3 = 13 usable IPs -> at most 7 spawned above 6 core.
-    assert compute_cap(8192, ipaddress.ip_network("10.89.0.0/28")) == 7
-    assert compute_cap(4096, ipaddress.ip_network("10.89.0.0/28")) == 4
-    with pytest.raises(ValueError, match="MemTotal"):
-        parse_memtotal_mb("MemFree: 1024 kB\n")
+def test_container_cap():
+    assert parse_args([]).max_containers == 16
+    assert parse_args(["--max-containers", "20"]).max_containers == 20
+    assert parse_args(["--max-containers", "-1"]).max_containers == -1
+
+    async def run():
+        async with demo(start=False) as (backend, _, _):
+            await backend.prepare()
+            assert backend.state.cap == 16
+
+        # /28 has 16 - 3 = 13 usable IPs, clamping default 16 to 13.
+        async with demo(start=False) as (backend, _, fake):
+            fake.network["subnets"][0]["subnet"] = "10.89.0.0/28"
+            await backend.prepare()
+            assert backend.state.cap == 13
+
+        # /30 has 1 usable IP; negative --max-containers clamps to 0.
+        async with demo(start=False) as (backend, _, fake):
+            fake.network["subnets"][0]["subnet"] = "10.89.0.0/30"
+            await backend.prepare()
+            assert backend.state.cap == 1
+
+        async with demo(max_containers=-5, start=False) as (backend, _, _):
+            await backend.prepare()
+            assert backend.state.cap == 0
+
+    asyncio.run(run())
 
 
 def test_feed_throttle():
@@ -101,12 +116,12 @@ def test_hub_queue_overflow():
     asyncio.run(run())
 
 
-def test_index_page(tmp_path):
-    asyncio.run(_index_page(tmp_path))
+def test_index_page():
+    asyncio.run(_index_page())
 
 
-async def _index_page(tmp_path):
-    async with demo(tmp_path) as (backend, client, fake):
+async def _index_page():
+    async with demo() as (backend, client, fake):
         response = await client.get("/")
         assert response.status == 200
         page = await response.text()
@@ -129,19 +144,19 @@ async def _index_page(tmp_path):
         assert styles.status == 200
         assert styles.content_type == "text/css"
 
-    async with demo(tmp_path / "english", lang="none") as (backend, client, fake):
+    async with demo(lang="none") as (backend, client, fake):
         page = await (await client.get("/")).text()
         assert 'lang="ja"' not in page
         assert '<option value="random" selected>Random</option>' in page
         assert "Worker" in page and "ワーカー" not in page
 
 
-def test_events_feed(tmp_path):
-    asyncio.run(_events_feed(tmp_path))
+def test_events_feed():
+    asyncio.run(_events_feed())
 
 
-async def _events_feed(tmp_path):
-    async with demo(tmp_path, preseed_fixtures=True) as (backend, client, fake):
+async def _events_feed():
+    async with demo(preseed_fixtures=True) as (backend, client, fake):
         ws = await client.ws_connect("/events")
         snapshot = await ws.receive_json()
         assert snapshot["type"] == "snapshot"
@@ -258,12 +273,12 @@ async def _events_feed(tmp_path):
         await ws.close()
 
 
-def test_traffic(tmp_path):
-    asyncio.run(_traffic(tmp_path))
+def test_traffic():
+    asyncio.run(_traffic())
 
 
-async def _traffic(tmp_path):
-    async with demo(tmp_path, preseed_fixtures=True) as (backend, client, fake):
+async def _traffic():
+    async with demo(preseed_fixtures=True) as (backend, client, fake):
         ws = await client.ws_connect("/traffic")
         snapshot = await ws.receive_json()
         assert snapshot == {"type": "snapshot", "links": []}
@@ -384,16 +399,15 @@ async def _traffic(tmp_path):
         await ws.close()
 
 
-def test_lifecycle(tmp_path, monkeypatch):
-    asyncio.run(_lifecycle(tmp_path, monkeypatch))
+def test_lifecycle(monkeypatch):
+    asyncio.run(_lifecycle(monkeypatch))
 
 
-async def _lifecycle(tmp_path, monkeypatch):
-    # 4352 MiB yields real compute_cap == 5 on /24 (no manual state.cap mutation).
-    meminfo = f"MemTotal: {4352 * 1024} kB\n"
-    async with demo(tmp_path, meminfo=meminfo) as (backend, client, fake):
-        assert backend.state.spawned() == 0
-        assert backend.state.cap == 5
+async def _lifecycle(monkeypatch):
+    # 6 core + 5 spawned = 11 total containers.
+    async with demo(max_containers=11) as (backend, client, fake):
+        assert len(backend.state.containers) == 6
+        assert backend.state.cap == 11
 
         postgres = next(spec for spec in fake.create_requests
                         if spec["name"] == "postgres-db")
@@ -537,14 +551,14 @@ async def _lifecycle(tmp_path, monkeypatch):
         await ws.close()
 
 
-def test_startup_image_checks(tmp_path):
+def test_startup_image_checks():
     async def run():
         missing_one = set(CORE_IMAGES) - {CORE_IMAGES[0]}
-        async with demo(tmp_path / "missing", images=missing_one, start=False) as (backend, _, _):
+        async with demo(images=missing_one, start=False) as (backend, _, _):
             with pytest.raises(RuntimeError, match="missing demo images"):
                 await backend.start()
 
-        async with demo(tmp_path / "err", start=False) as (backend, _, fake):
+        async with demo(start=False) as (backend, _, fake):
             fake.image_status[CORE_IMAGES[0]] = 500
             with pytest.raises(PodmanError, match="500"):
                 await backend.start()
@@ -552,9 +566,9 @@ def test_startup_image_checks(tmp_path):
     asyncio.run(run())
 
 
-def test_podman_events_stream(tmp_path):
+def test_podman_events_stream():
     async def run():
-        async with demo(tmp_path) as (backend, client, fake):
+        async with demo() as (backend, client, fake):
             ws = await client.ws_connect("/events")
             await ws.receive_json()
 

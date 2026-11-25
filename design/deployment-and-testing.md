@@ -16,7 +16,7 @@
   - `ghcr.io/inspektor-gadget/gadget/top_tcp:<ig-version>`
   - `ghcr.io/inspektor-gadget/gadget/trace_open:<ig-version>`
   - `ghcr.io/inspektor-gadget/gadget/trace_exec:<ig-version>`
-- `ENTRYPOINT ["python3", "-m", "backend.app"]` so CLI flags (`--lang ja`, `--lang none`) pass straight through.
+- `ENTRYPOINT ["python3", "-m", "backend.app"]` so CLI flags (`--lang ja`, `--lang none`, `--max-containers 16`) pass straight through.
 
 ### Offline Export (`deploy/export-offline.sh`)
 Builds/pulls all 4 `x86_64` images using fully qualified references (`localhost/ebpf-demo-visualizer:latest`, `localhost/ebpf-demo-app:latest`, `registry.suse.com/suse/valkey:8.0`, `registry.suse.com/suse/postgres:18`) and saves them into a single archive via `podman save -m` for offline `podman load`.
@@ -26,11 +26,11 @@ Builds/pulls all 4 `x86_64` images using fully qualified references (`localhost/
 - **`deploy/start.sh`**:
   1. Checks root, active `podman.socket`, and `NetworkBackend == netavark` (fails fast with instructions if not; never resets Podman).
   2. Creates the `ebpf-demo` bridge network if missing.
-  3. Starts the visualizer container. The host root is mounted for host `/proc` reads, and `/run/podman` is mounted as a directory so `/run/podman/podman.sock` stays valid across `podman.socket` restarts:
+  3. Starts the visualizer container. The host root is mounted at `/host` for `ig`, and `/run/podman` is mounted as a directory so `/run/podman/podman.sock` stays valid across `podman.socket` restarts:
      ```sh
      podman run -d --replace --restart=always --name ebpf-demo-visualizer \
        --privileged --pid=host --cgroupns=host --network=host \
-       -e HOST_ROOT=/host -v /:/host \
+       -v /:/host \
        -v /run/podman:/run/podman --pull=never \
        localhost/ebpf-demo-visualizer:latest --lang ja
      ```
@@ -44,14 +44,14 @@ Builds/pulls all 4 `x86_64` images using fully qualified references (`localhost/
 Favor integration tests over unit tests; no runtime mock mode is maintained.
 
 ### 1. Pre-Recorded Fixtures (`tests/fixtures/`)
-Real `ig` JSONL outputs (`trace_tcp`, `top_tcp`, `trace_open`, `trace_exec`) and Podman API responses (`podman_network.json`, `podman_containers_compat.json`, `podman_events.jsonl`, `proc_meminfo.txt`) recorded via `scripts/record-fixtures.sh`, plus `top_tcp_egress_derived.jsonl`/`trace_tcp_egress_derived.jsonl` for external egress coverage.
+Real `ig` JSONL outputs (`trace_tcp`, `top_tcp`, `trace_open`, `trace_exec`) and Podman API responses (`podman_network.json`, `podman_containers_compat.json`, `podman_events.jsonl`) recorded via `scripts/record-fixtures.sh`, plus `top_tcp_egress_derived.jsonl`/`trace_tcp_egress_derived.jsonl` for external egress coverage.
 
 ### 2. Backend Integration Tests (`tests/test_integration.py`)
 Runs the real `aiohttp` application against a fake Podman HTTP handler served on a short-path Unix socket (assigning IPs on `start`, honoring label filters, tracking images, and streaming Podman events), with `ig` spawning disabled in HTTP/WS tests and tested separately via a fake `ig` executable on `PATH`, replaying `tests/fixtures/` through the real parsers and state machine:
 - `GET /` renders dual-language HTML (`--lang ja`), English-only HTML (`--lang none`), template `<select>` with `random` selected by default, and eBPF Sources bar; covers missing locales, unknown fallbacks, and HTML escaping.
 - `WS /events` delivers initial snapshots (with bounded history replay), container create/delete, allowlisted `openat`, normalized and `MAX_META`-truncated `execve`, `tcp` (`connect`/`accept`) and `close` events with `category`, `container_id`, `probe_label`, and `ts`, throttling, and bounded client queue overflow.
 - `WS /traffic` delivers `connect`, deduplicated `packet` deltas with accumulated byte totals, and deterministic TTL/delete `disconnect` across container and `"internet"` edges (including `wan-sink` deletion and IPv4-mapped IPv6/loopback/ephemeral/self-edge filtering).
-- `POST /container` covers default `random` and every concrete template (`worker`, `load-gen`, `queue`, `database`), auto-incremented names, malformed JSON (`400`), Podman/IP-assignment failures (`500`), memory/subnet-derived cap (`429`) including concurrent race serialization, and per-container memory limits; `DELETE /container/{id}` deletes core and spawned containers with `timeout=1&v=true` and returns `404` for non-demo containers and `wan-sink`; `POST /reset` restores missing core containers cleanly under concurrent requests.
+- `POST /container` covers default `random` and every concrete template (`worker`, `load-gen`, `queue`, `database`), auto-incremented names, malformed JSON (`400`), Podman/IP-assignment failures (`500`), container cap (`429`, clamped to subnet capacity) including concurrent race serialization, and per-container memory limits; `DELETE /container/{id}` deletes core and spawned containers with `timeout=1&v=true` and returns `404` for non-demo containers and `wan-sink`; `POST /reset` restores missing core containers cleanly under concurrent requests.
 - Startup offline-image checks, `Podman.events()` / `watch_podman_events()` replaying `podman_events.jsonl`, and `IgTracer` command flags, stdout ingestion, stderr draining, and crash-on-exit supervision.
 
 ### 3. Runner (`Makefile`)

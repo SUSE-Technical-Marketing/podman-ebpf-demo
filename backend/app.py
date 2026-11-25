@@ -9,8 +9,8 @@ import time
 
 from aiohttp import WSMsgType, web
 
-from .config import (CORE_IMAGES, CORE_STACK, SPAWN_TEMPLATES, Settings,
-                     compute_cap, read_host_memtotal_mb)
+from .config import (CORE_IMAGES, CORE_STACK, DEFAULT_MAX_CONTAINERS,
+                     SPAWN_TEMPLATES, Settings)
 from .i18n import I18n
 from .ig_tracer import IgTracer
 from .podman import Podman, PodmanError, wait_for_container
@@ -21,7 +21,7 @@ QUEUE_SIZE = 200
 
 
 class CapReached(Exception):
-    """POST /container hit the memory/subnet-derived limit."""
+    """POST /container hit the configured container limit."""
 
 
 class Hub:
@@ -77,8 +77,8 @@ class Backend:
         network = await self.podman.network()
         subnet = ipaddress.ip_network(network["subnets"][0]["subnet"])
         self.state.set_subnet(subnet)
-        self.state.cap = compute_cap(
-            read_host_memtotal_mb(self.settings.host_root), subnet)
+        usable_ips = max(0, subnet.num_addresses - 3)  # network, broadcast, gateway
+        self.state.cap = max(0, min(self.settings.max_containers, usable_ips))
         missing = [image for image in CORE_IMAGES
                    if not await self.podman.image_exists(image)]
         if missing:
@@ -169,7 +169,7 @@ class Backend:
         if template not in SPAWN_TEMPLATES:
             raise ValueError(f"unknown template {template!r}")
         async with self.lock:
-            if self.state.spawned() >= self.state.cap:
+            if len(self.state.containers) >= self.state.cap:
                 raise CapReached("container cap reached")
             spec = SPAWN_TEMPLATES[template]
             name = self._next_name(spec.name)
@@ -401,8 +401,10 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Podman & eBPF demo visualizer")
     parser.add_argument("--lang", default="ja",
                         help="secondary UI language (default: ja, 'none' to disable)")
+    parser.add_argument("--max-containers", type=int, default=DEFAULT_MAX_CONTAINERS,
+                        help=f"maximum total demo containers (default: {DEFAULT_MAX_CONTAINERS})")
     args = parser.parse_args(argv)
-    return Settings(lang=args.lang)
+    return Settings(lang=args.lang, max_containers=args.max_containers)
 
 
 if __name__ == "__main__":

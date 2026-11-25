@@ -213,19 +213,16 @@ class FakePodman:
 
 
 @contextlib.asynccontextmanager
-async def demo(tmp_path, lang="ja", meminfo=None, throttle=0.0, edge_ttl=5.0,
+async def demo(lang="ja", max_containers=16, throttle=0.0, edge_ttl=5.0,
                preseed_fixtures=False, images=None, start=True):
-    proc = tmp_path / "host" / "proc"
-    proc.mkdir(parents=True, exist_ok=True)
-    (proc / "meminfo").write_text(meminfo or fixture("proc_meminfo.txt"))
     # Keep Unix socket paths short to stay under Linux's 108-byte sun_path limit.
     sock_dir = tempfile.TemporaryDirectory(prefix="ebpf-")
     socket_path = pathlib.Path(sock_dir.name) / "p.sock"
     fake = FakePodman(preseed_fixtures=preseed_fixtures, images=images)
     settings = Settings(
         lang=lang,
+        max_containers=max_containers,
         podman_socket=str(socket_path),
-        host_root=str(tmp_path / "host"),
         frontend_dir=REPO / "frontend",
         throttle=throttle,
         feed_gap=0.0,

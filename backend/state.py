@@ -47,12 +47,6 @@ class State:
     def set_subnet(self, subnet):
         self.subnet = subnet
 
-    def spawned(self) -> int:
-        from .config import CORE_STACK
-
-        core = {c.name for c in CORE_STACK}
-        return sum(1 for c in self.containers.values() if c.name not in core)
-
     def container_payload(self, container: Container) -> dict:
         return {
             "id": container.id,
