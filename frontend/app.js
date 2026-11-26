@@ -1,7 +1,8 @@
 // Wiring: WebSockets, feed, topology and the lifecycle controls.
 
-import { connectSocket, createContainer, destroyContainer, resetDemo } from "./api.js";
+import { connectSocket, createContainer, destroyContainer, openCaptureSocket, resetDemo } from "./api.js";
 import { Feed } from "./feed.js";
+import { Inspector } from "./inspector.js";
 import { Topology } from "./topology.js";
 
 const statusEl = document.getElementById("probe");
@@ -25,6 +26,57 @@ function notice(text) {
   if (text) setTimeout(() => { if (noticeEl.textContent === text) noticeEl.textContent = ""; }, 4000);
 }
 
+let captureHandle = null;
+let inspectedKey = null;
+
+function stopInspection() {
+  if (captureHandle) {
+    captureHandle.close();
+    captureHandle = null;
+  }
+  inspectedKey = null;
+  topology.setInspected(null);
+  inspector.close();
+}
+
+function startInspection(link) {
+  if (inspectedKey === link.key) {
+    stopInspection();
+    return;
+  }
+  if (captureHandle) {
+    captureHandle.close();
+    captureHandle = null;
+  }
+  inspectedKey = link.key;
+  topology.setInspected(link.key);
+  const label = topology.labelFor(link.src) + " -> " +
+    topology.labelFor(link.dst) + ":" + link.port;
+  inspector.open(label);
+  const currentKey = link.key;
+  captureHandle = openCaptureSocket(link, {
+    onMessage: (msg) => {
+      if (inspectedKey !== currentKey) return;
+      if (msg.type === "started") {
+        inspector.setFlow(msg.src_name + " -> " + msg.dst_name + ":" + msg.port);
+      } else if (msg.type === "packet") {
+        inspector.add(msg);
+      } else if (msg.type === "ended") {
+        captureHandle = null;
+        inspector.setState("ended");
+      } else if (msg.type === "error") {
+        captureHandle = null;
+        inspector.setState("ended", msg.error || "capture failed");
+      }
+    },
+    onClose: () => {
+      if (inspectedKey !== currentKey) return;
+      captureHandle = null;
+      inspector.setState("ended");
+    },
+  });
+}
+
 const topology = new Topology({
   stage: document.getElementById("stage"),
   cards: document.getElementById("cards"),
@@ -36,9 +88,27 @@ const topology = new Topology({
     const container = id ? topology.selectedContainer() : null;
     destroyBtn.disabled = !container || container.role === "internet";
   },
+  onInspectLink: startInspection,
 });
 
 const feed = new Feed(document.getElementById("feed"));
+
+const inspector = new Inspector({
+  sidebar: document.getElementById("sidebar"),
+  view: document.getElementById("inspector"),
+  flow: document.getElementById("inspector-flow"),
+  status: document.getElementById("inspector-status"),
+  errorEl: document.getElementById("inspector-error"),
+  list: document.getElementById("packet-list"),
+  emptyEl: document.getElementById("packet-empty"),
+  plumbingToggle: document.getElementById("inspector-plumbing"),
+  backBtn: document.getElementById("inspector-back"),
+  onClose: stopInspection,
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && inspectedKey) stopInspection();
+});
 
 function updateCount() {
   countEl.textContent = String(topology.count());

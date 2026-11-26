@@ -24,6 +24,11 @@ EN = {
     "empty_feed": "Waiting for events...",
     "probe_active": "eBPF Probes Active",
     "probe_down": "Reconnecting...",
+    "inspector_title": "Packet Inspector",
+    "inspector_back": "Back",
+    "inspector_plumbing": "Show TCP control",
+    "inspector_waiting": "Capturing packets...",
+    "inspector_ended": "Capture ended",
     "templates": {
         "random": "Random",
         "worker": "Worker",

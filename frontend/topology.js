@@ -78,7 +78,7 @@ const quadTangent = (p0, pc, p1, t) => {
 const linkKey = (m) => m.src + "|" + m.dst + "|" + m.port;
 
 export class Topology {
-  constructor({ stage, cards, links, packets, ebpf, sources, onSelect }) {
+  constructor({ stage, cards, links, packets, ebpf, sources, onSelect, onInspectLink }) {
     this.stage = stage;
     this.cardsEl = cards;
     this.linksSvg = links;
@@ -86,6 +86,7 @@ export class Topology {
     this.ebpfSvg = ebpf;
     this.sources = sources;
     this.onSelect = onSelect;
+    this.onInspectLink = onInspectLink;
     this.entries = new Map();
     this.links = new Map();
     this.dots = [];
@@ -93,6 +94,7 @@ export class Topology {
     this.cometLast = new Map();
     this.internetId = null;
     this.selected = null;
+    this.inspectedKey = null;
     this.rafActive = false;
     this.gradientId = 0;
     this.step = this.step.bind(this);
@@ -102,14 +104,20 @@ export class Topology {
 
   defineMarkers() {
     const defs = svg("defs");
-    const marker = svg("marker", {
-      id: "arrow", markerWidth: 8, markerHeight: 6,
-      refX: 6.5, refY: 3, orient: "auto", markerUnits: "strokeWidth",
-    });
-    marker.append(svg("polygon", {
-      points: "0 0, 8 3, 0 6", fill: COLORS.link, "fill-opacity": 0.5,
-    }));
-    defs.append(marker);
+    const makeArrow = (id, fill, opacity) => {
+      const marker = svg("marker", {
+        id, markerWidth: 8, markerHeight: 6,
+        refX: 6.5, refY: 3, orient: "auto", markerUnits: "strokeWidth",
+      });
+      marker.append(svg("polygon", {
+        points: "0 0, 8 3, 0 6", fill, "fill-opacity": opacity,
+      }));
+      return marker;
+    };
+    defs.append(
+      makeArrow("arrow", COLORS.link, 0.5),
+      makeArrow("arrow-active", COLORS.tcp, 0.95),
+    );
     this.linksSvg.append(defs);
   }
 
@@ -536,21 +544,54 @@ export class Topology {
     return this.selected ? this.entries.get(this.selected)?.data : null;
   }
 
+  labelFor(node) {
+    const id = this.resolveId(node);
+    const data = id && this.entries.get(id)?.data;
+    if (!data) return node;
+    return data.role === "internet"
+      ? (data.role_label?.primary || "Internet")
+      : data.name;
+  }
+
+  setInspected(key) {
+    this.inspectedKey = key;
+    for (const [linkId, link] of this.links) {
+      const active = linkId === key;
+      link.group.classList.toggle("inspected", active);
+      link.el.setAttribute("marker-end", active ? "url(#arrow-active)" : "url(#arrow)");
+    }
+  }
+
   // --- links --------------------------------------------------------------
 
   onConnect(message) {
     const key = linkKey(message);
     if (!this.links.has(key)) {
+      const active = key === this.inspectedKey;
+      const group = svg("g", { class: active ? "link-group inspected" : "link-group" });
+      group.style.display = "none";
       const el = svg("path", {
         class: "link",
-        opacity: 0,
-        stroke: COLORS.link,
-        "stroke-width": 1.5,
         fill: "none",
-        "marker-end": "url(#arrow)",
+        "marker-end": active ? "url(#arrow-active)" : "url(#arrow)",
       });
-      this.linksSvg.append(el);
-      this.links.set(key, { ...message, el, offset: null, path: null });
+      const hitEl = svg("path", {
+        class: "link-hit",
+        fill: "none",
+        stroke: "transparent",
+        "stroke-width": 16,
+      });
+      hitEl.addEventListener("click", (event) => {
+        event.stopPropagation();
+        this.onInspectLink?.({
+          src: message.src, dst: message.dst, port: message.port, key,
+        });
+      });
+      group.append(el, hitEl);
+      this.linksSvg.append(group);
+      this.links.set(key, {
+        ...message, group, el, hitEl, offset: null, path: null,
+      });
     }
     this.renderLinks();
   }
@@ -567,7 +608,7 @@ export class Topology {
       if (dot.key === key) dot.el.remove();
     }
     this.dots = this.dots.filter((dot) => dot.key !== key);
-    link.el.remove();
+    link.group.remove();
   }
 
   borderPoint(box, target) {
@@ -680,14 +721,15 @@ export class Topology {
       const path = this.computePath(link);
       link.path = path;
       if (!path) {
-        link.el.setAttribute("opacity", 0);
+        link.group.style.display = "none";
         continue;
       }
-      link.el.setAttribute("opacity", 0.45);
-      link.el.setAttribute(
-        "d", "M " + path.pa.x + " " + path.pa.y +
+      const d = "M " + path.pa.x + " " + path.pa.y +
         " Q " + path.pc.x + " " + path.pc.y +
-        " " + path.pb.x + " " + path.pb.y);
+        " " + path.pb.x + " " + path.pb.y;
+      link.group.style.display = "";
+      link.el.setAttribute("d", d);
+      link.hitEl.setAttribute("d", d);
     }
   }
 

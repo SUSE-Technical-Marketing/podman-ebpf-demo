@@ -53,13 +53,35 @@
       </div>
     </section>
 
-    <aside class="feed-panel">
-      <div class="feed-head">
-        <h2>$events</h2>
+    <aside class="feed-panel" id="sidebar">
+      <div class="feed-view">
+        <div class="feed-head">
+          <h2>$events</h2>
+        </div>
+        <ul class="feed" id="feed">
+          <li class="feed-empty">$empty_feed</li>
+        </ul>
       </div>
-      <ul class="feed" id="feed">
-        <li class="feed-empty">$empty_feed</li>
-      </ul>
+      <div class="inspector-view" id="inspector" hidden>
+        <div class="inspector-head">
+          <div class="inspector-title-row">
+            <button id="inspector-back" class="btn-back" type="button">← $inspector_back</button>
+            <h2>$inspector_title</h2>
+          </div>
+          <div class="inspector-flow-row" id="inspector-status" data-state="live">
+            <span class="dot" aria-hidden="true"></span>
+            <span class="inspector-flow" id="inspector-flow"></span>
+            <span class="inspector-ended-tag">$inspector_ended</span>
+          </div>
+          <label class="inspector-toggle">
+            <input type="checkbox" id="inspector-plumbing" autocomplete="off">
+            <span>$inspector_plumbing</span>
+          </label>
+          <p class="inspector-error" id="inspector-error" hidden></p>
+        </div>
+        <p class="packet-empty" id="packet-empty">$inspector_waiting</p>
+        <ul class="packet-list" id="packet-list"></ul>
+      </div>
     </aside>
   </main>
 

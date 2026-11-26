@@ -137,6 +137,8 @@ async def _index_page():
         assert 'data-category="openat"' in page
         assert 'data-category="exec"' in page
         assert 'data-category="delete"' in page
+        assert 'Packet Inspector <span class="i18n-secondary" lang="ja">パケット検査</span>' in page
+        assert 'id="inspector-plumbing"' in page
 
         styles = await client.get("/static/styles.css")
         assert styles.status == 200

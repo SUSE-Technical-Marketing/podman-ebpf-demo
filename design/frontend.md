@@ -2,7 +2,7 @@
 
 ## Principles & Offline Assets
 
-- **Vanilla JS only**: Small ES modules (`app.js`, `api.js`, `topology.js`, `feed.js`), no build step, no external JS/CSS frameworks.
+- **Vanilla JS only**: Small ES modules (`app.js`, `api.js`, `topology.js`, `feed.js`, `inspector.js`), no build step, no external JS/CSS frameworks.
 - **No frontend config or i18n logic**: Bilingual labels and template `<option>` elements are server-rendered into `index.html`; dynamic labels arrive pre-formatted from the backend.
 - **Offline assets**: Pure CSS using SUSE brand custom properties, the official SUSE logo lockup (White-negative, i.e. white wordmark plus Jungle chameleon) and a chameleon favicon as offline SVG assets, monochrome inline SVG role icons sourced from Google Material Symbols Outlined (Apache 2.0, attributed in `frontend/topology.js`), and a subsetted OFL Noto Sans JP `.woff2` font in `frontend/fonts/` paired with `lang="ja"` on secondary spans separated by whitespace and spacing margins for reliable CJK rendering.
 - **Safe DOM updates**: Dynamic text uses `textContent` (never `innerHTML`).
@@ -26,7 +26,7 @@
   - **Topology Stage**: Draggable container cards layered with SVG groups for TCP arrows (`links`) and TCP packet dots (`packets`) behind cards, and eBPF event comets (`ebpf`) above non-dragged cards (below the sources bar and any actively dragged card) so comets remain visible across the stage.
   - **Bottom eBPF Sources Bar** (inside stage bottom): 6 live source badges—`openat()`, `exec()`, `create`, `tcp`, `close()`, `delete`—acting as visual launch origins for incoming eBPF events.
   - **Lifecycle Controls Bar**: Server-rendered template `<select autocomplete="off">` (defaulting to `random` with `selected`), **Create Container**, **Destroy Container** (enabled for any selected non-Internet container), and **Reset Demo**.
-- **Right Sidebar**: Bounded rolling eBPF event feed.
+- **Right Sidebar**: Bounded rolling eBPF event feed by default; clicking a TCP arrow swaps the sidebar to the live **Packet Inspector** view while the eBPF feed keeps updating in the background.
 
 ## Container Cards & Positioning (`topology.js`)
 
@@ -43,7 +43,7 @@
 
 ## TCP Arrows & Packet Animation (`topology.js`)
 
-- **Non-intersecting arrows**: Directed quadratic Bézier paths anchored at card edges with arrowheads, all drawn in muted Jungle green (low opacity, thin stroke, including links to/from `Internet`) so TCP topology stays legible without overpowering eBPF comets, with static stroke/marker attributes set once on creation. Opposite-direction edges prefer opposite arc sides (trying same-side offsets before flipping sides). Candidate normal offsets are sampled along the curve against padded bounding boxes of other cards and the stage bounds, retaining the current offset via hysteresis while it stays clear and in-bounds so dragging cards does not cause arrows to flicker or clip off-stage.
+- **Non-intersecting clickable arrows**: Directed quadratic Bézier paths anchored at card edges with arrowheads, grouped (`<g class="link-group">`) with an invisible wide hit-target path (`stroke-width: 16`, `pointer-events: stroke`) so arrows are easy to click through `.cards { pointer-events: none }` while cards remain draggable (`.card { pointer-events: auto }`). At rest arrows render in muted Jungle green (including links to/from `Internet`), brighten on hover, and highlight in Waterhole blue (`#2453ff`) with a matching arrowhead while inspected. Opposite-direction edges prefer opposite arc sides (trying same-side offsets before flipping sides). Candidate normal offsets are sampled along the curve against padded bounding boxes of other cards and the stage bounds, retaining the current offset via hysteresis while it stays clear and in-bounds so dragging cards does not cause arrows to flicker or clip off-stage.
 - **Event-driven packet dots**: Each `WS /traffic` `packet` message spawns 1–2 subtle Jungle green SVG `<circle>` dots (scaled logarithmically by bytes, staggered across the interval) animated in `Topology`'s shared `requestAnimationFrame` loop using parametric `t ∈ [0, 1]` along the link's cached live path so card drags keep dots attached to the arrow. Concurrent dots are capped globally and skipped while `document.hidden`.
 
 ## eBPF Event Comets & Lifecycle Animations (`topology.js`)
@@ -54,7 +54,8 @@
 - **Create animation (`container_create`)**: Mounts the new container card hidden at `scale(0)` (suppressing TCP arrows to/from it until visible), pulses the `create` badge, and flies a `create` comet to the card's target center. On arrival, the card pops up from nothing (`scale(0) -> scale(1)`), flashes its border, and renders its links. The `Internet` node (`role === "internet"`), snapshot reconciliation, and hidden tabs skip the animation so cards appear immediately.
 - **Destroy animation (`container_delete`)**: Immediately frees the container's inventory slot, clears its links and selection, disables pointer events on the card, pulses the `delete` badge, and flies a `delete` comet to the card's center. On arrival, the card shrinks into nothing (`scale(1) -> scale(0)`) and is removed from the DOM. The `Internet` node (`role === "internet"`), snapshot reconciliation, resets, and hidden tabs remove immediately.
 
-## Feed & Reconnect (`app.js`, `feed.js`, `api.js`)
+## Feed, Packet Inspector & Reconnect (`app.js`, `feed.js`, `inspector.js`, `api.js`)
 
 - The feed prepends color-coded entries (server-translated probe label with a matching secondary span, timestamp, `src -> dst` when set, metadata text) and caps DOM length.
-- `api.js` reconnects both WebSockets with backoff, reflects connection state in the header badge, and rehydrates from each socket's initial `snapshot`.
+- Clicking a TCP arrow opens `WS /capture` via `api.js` and switches the right sidebar to the **Packet Inspector** (`inspector.js`) showing the active flow (`src -> dst:port`), a Back button (also triggered by `Escape` or clicking the active arrow again), and a **Show TCP control** toggle (unchecked by default so 0-byte `SYN`/`ACK`/`FIN` frames stay hidden until requested). Each packet entry displays color-coded direction (Waterhole for client→server, Jungle for server→client), TCP flags, millisecond timestamp, IP/TCP headers (`src:port -> dst:port`, `TTL`, `WIN`, `SEQ`, `ACK`, byte size), and a monospace payload preview when `payload_len > 0`.
+- `api.js` reconnects `/events` and `/traffic` WebSockets with backoff, reflects connection state in the header badge, and rehydrates from each socket's initial `snapshot`. `WS /capture` is opened on demand without auto-reconnect.

@@ -11,6 +11,11 @@
   "empty_feed": "イベントを待機しています…",
   "probe_active": "eBPF プローブ稼働中",
   "probe_down": "再接続中…",
+  "inspector_title": "パケット検査",
+  "inspector_back": "戻る",
+  "inspector_plumbing": "TCP 制御を表示",
+  "inspector_waiting": "パケットを待機しています…",
+  "inspector_ended": "キャプチャ終了",
   "templates": {
     "random": "ランダム",
     "worker": "ワーカー",

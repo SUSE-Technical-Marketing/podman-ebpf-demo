@@ -58,3 +58,32 @@ export const destroyContainer = (id) =>
   request("DELETE", "/container/" + encodeURIComponent(id));
 
 export const resetDemo = () => request("POST", "/reset");
+
+export function openCaptureSocket({ src, dst, port }, handlers) {
+  const scheme = location.protocol === "https:" ? "wss" : "ws";
+  const params = new URLSearchParams({ src, dst, port: String(port) });
+  const socket = new WebSocket(scheme + "://" + location.host + "/capture?" + params);
+  let closedByUser = false;
+
+  socket.onmessage = (event) => {
+    try {
+      handlers.onMessage?.(JSON.parse(event.data));
+    } catch (err) {
+      console.warn("bad capture message", err);
+    }
+  };
+  socket.onclose = () => {
+    if (!closedByUser) handlers.onClose?.();
+  };
+  socket.onerror = () => socket.close();
+
+  return {
+    close() {
+      closedByUser = true;
+      if (socket.readyState === WebSocket.OPEN ||
+          socket.readyState === WebSocket.CONNECTING) {
+        socket.close();
+      }
+    },
+  };
+}
