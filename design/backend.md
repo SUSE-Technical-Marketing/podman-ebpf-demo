@@ -11,7 +11,7 @@
   - **Container cap**: Set to `--max-containers` (default `16`, counting all demo containers including the core stack), clamped at startup to the discovered subnet's usable IPv4 addresses (`num_addresses - 3`).
 - **Server-side rendering (`backend/i18n.py`, `backend/app.py`)**:
   - Loads `backend/locales/<lang>.json` at startup.
-  - Renders `frontend/index.html` using stdlib `string.Template` + `html.escape`, embedding dual-language labels (primary text followed by a space and a secondary `<span>` tagged with `lang="<lang>"`), the template `<select>` options, and the bottom eBPF Sources bar.
+  - Renders `frontend/index.html` using stdlib `string.Template` + `html.escape`, embedding dual-language labels (primary text followed by a space and a secondary `<span>` tagged with `lang="<lang>"`), the template `<select>` options, the bottom eBPF Sources bar, and the feed filter dropdown controls (category chips and plain dual-language defaults/placeholders).
   - Translates dynamic labels (container roles, feed descriptions) before broadcasting over `WS /events`.
 
 ## Podman Integration (`backend/podman.py`)

@@ -22,6 +22,15 @@ EN = {
     "reset": "Reset Demo",
     "sources": "eBPF Sources",
     "empty_feed": "Waiting for events...",
+    "empty_filtered": "No matching events.",
+    "filter": "Filter",
+    "filter_category": "Event category",
+    "filter_container": "Container",
+    "filter_all": "All",
+    "filter_search": "Search",
+    "filter_search_placeholder": "Path, command, port...",
+    "filter_apply": "Apply Filters",
+    "filter_disable": "Disable Filters",
     "probe_active": "eBPF Probes Active",
     "probe_down": "Reconnecting...",
     "inspector_title": "Packet Inspector",
@@ -123,9 +132,20 @@ class I18n:
             f'{self.html("probes", category)}</span>'
             for category in SOURCE_BADGES
         )
+        filter_categories = "".join(
+            f'<button type="button" class="filter-chip" '
+            f'data-category="{category}" aria-pressed="false">'
+            f'{self.html("probes", category)}</button>'
+            for category in SOURCE_BADGES
+        )
         values = {k: self.html(k) for k, v in EN.items() if isinstance(v, str)}
         values["template_options"] = options
         values["source_badges"] = sources
+        values["filter_categories"] = filter_categories
+        values["filter_all_text"] = html.escape(
+            self.text("filter_all"), quote=True)
+        values["filter_search_placeholder_text"] = html.escape(
+            self.text("filter_search_placeholder"), quote=True)
         return Template(template_text).substitute(values)
 
 

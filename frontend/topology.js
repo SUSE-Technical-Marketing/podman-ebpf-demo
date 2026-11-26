@@ -1,6 +1,6 @@
 // Container cards, TCP arrows, packet dots and eBPF comets.
 
-import { renderDual } from "./feed.js";
+import { emptyFilter, isFilterActive, matchesEvent, renderDual } from "./feed.js";
 
 const CARD_W = 180;
 const CARD_H = 96;
@@ -95,6 +95,8 @@ export class Topology {
     this.internetId = null;
     this.selected = null;
     this.inspectedKey = null;
+    this.filter = emptyFilter();
+    this.matchedRefs = { ids: new Set(), names: new Set() };
     this.rafActive = false;
     this.gradientId = 0;
     this.step = this.step.bind(this);
@@ -116,6 +118,7 @@ export class Topology {
     };
     defs.append(
       makeArrow("arrow", COLORS.link, 0.5),
+      makeArrow("arrow-dim", "#9a9a9a", 0.28),
       makeArrow("arrow-active", COLORS.tcp, 0.95),
     );
     this.linksSvg.append(defs);
@@ -170,14 +173,17 @@ export class Topology {
       const launched = this.launchComet({
         category: "create",
         nodeId: container.id,
+        containerData: container,
         toCenter: true,
         duration: 950,
-        onArrive: () => {
+        onArrive: (comet) => {
           if (this.entries.get(container.id) !== entry) return;
           entry.entering = false;
           el.classList.remove("entering");
-          el.classList.add("arrival");
-          setTimeout(() => el.classList.remove("arrival"), 500);
+          if (!comet.dimmed) {
+            el.classList.add("arrival");
+            setTimeout(() => el.classList.remove("arrival"), 500);
+          }
           this.renderLinks();
         },
       });
@@ -186,6 +192,7 @@ export class Topology {
         el.classList.remove("entering");
       }
     }
+    this.applyFilterStyles();
   }
 
   buildCard(container) {
@@ -286,6 +293,7 @@ export class Topology {
       category: "delete",
       nodeId: id,
       boxRef: entry,
+      containerData: entry.data,
       toCenter: true,
       duration: 950,
       onArrive: () => {
@@ -311,6 +319,21 @@ export class Topology {
     }
     for (const container of containers) this.upsert(container, { animate: false });
     this.renderLinks();
+    this.applyFilterStyles();
+  }
+
+  containers() {
+    const list = [];
+    for (const entry of this.entries.values()) {
+      const { id, name, role } = entry.data;
+      list.push({ id, name, role, label: this.labelFor(id) });
+    }
+    list.sort((a, b) => {
+      if (a.role === "internet" && b.role !== "internet") return 1;
+      if (b.role === "internet" && a.role !== "internet") return -1;
+      return a.label.localeCompare(b.label);
+    });
+    return list;
   }
 
   resetLinks() {
@@ -553,12 +576,136 @@ export class Topology {
       : data.name;
   }
 
+  setFilter(filter, matchedRefs = null) {
+    this.filter = filter || emptyFilter();
+    if (matchedRefs) this.matchedRefs = matchedRefs;
+    this.applyFilterStyles();
+  }
+
+  updateMatchedRefs(matchedRefs) {
+    this.matchedRefs = matchedRefs;
+    if (this.filter.query && !this.filter.containerId) {
+      this.applyFilterStyles();
+    }
+  }
+
+  categoryAllowed(category) {
+    return this.filter.categories.size === 0 || this.filter.categories.has(category);
+  }
+
+  linkMatches(link) {
+    if (!isFilterActive(this.filter)) return true;
+    if (this.filter.categories.size > 0 &&
+        !this.filter.categories.has("tcp") &&
+        !this.filter.categories.has("close")) {
+      return false;
+    }
+    if (this.filter.containerId) {
+      const srcId = this.resolveId(link.src);
+      const dstId = this.resolveId(link.dst);
+      if (srcId !== this.filter.containerId && dstId !== this.filter.containerId) {
+        return false;
+      }
+    }
+    if (this.filter.query) {
+      const haystack = [
+        this.labelFor(link.src),
+        this.labelFor(link.dst),
+        String(link.port || ""),
+      ].join(" ").toLowerCase();
+      if (!haystack.includes(this.filter.query)) return false;
+    }
+    return true;
+  }
+
+  cometMatches({ category, nodeId, event = null, containerData = null }) {
+    if (!isFilterActive(this.filter)) return true;
+    if (event) return matchesEvent(event, this.filter);
+    if (!this.categoryAllowed(category)) return false;
+    if (this.filter.containerId && nodeId !== this.filter.containerId) return false;
+    if (this.filter.query) {
+      const data = containerData || this.entries.get(nodeId)?.data;
+      const haystack = [
+        category,
+        data?.name,
+        data?.image,
+        data?.role,
+      ].filter(Boolean).join(" ").toLowerCase();
+      if (!haystack.includes(this.filter.query)) return false;
+    }
+    return true;
+  }
+
+  cardMetadataMatches(data, query) {
+    return [
+      data.name,
+      data.ip,
+      data.image,
+      data.role,
+      data.role_label?.primary,
+      data.role_label?.secondary,
+    ].filter(Boolean).join(" ").toLowerCase().includes(query);
+  }
+
+  markerForLink(link, inspected) {
+    if (inspected) return "url(#arrow-active)";
+    return link.dimmed ? "url(#arrow-dim)" : "url(#arrow)";
+  }
+
+  applyFilterStyles() {
+    for (const badge of this.sources.querySelectorAll(".source-badge")) {
+      badge.classList.toggle("is-dimmed", !this.categoryAllowed(badge.dataset.category));
+    }
+
+    const matchedLinkEndpoints = new Set();
+    for (const [linkId, link] of this.links) {
+      const matched = this.linkMatches(link);
+      link.dimmed = !matched;
+      const inspected = linkId === this.inspectedKey;
+      link.group.classList.toggle("is-dimmed", !matched);
+      link.el.setAttribute("marker-end", this.markerForLink(link, inspected));
+      if (matched && this.filter.query) {
+        const srcId = this.resolveId(link.src);
+        const dstId = this.resolveId(link.dst);
+        if (srcId) matchedLinkEndpoints.add(srcId);
+        if (dstId) matchedLinkEndpoints.add(dstId);
+      }
+    }
+
+    for (const dot of this.dots) {
+      dot.el.classList.toggle("is-dimmed", Boolean(dot.link.dimmed));
+    }
+
+    for (const comet of this.comets) {
+      const matched = this.cometMatches(comet);
+      comet.dimmed = !matched;
+      comet.group.classList.toggle("is-dimmed", !matched);
+    }
+
+    const filterByContainer = Boolean(this.filter.containerId);
+    const filterByQuery = Boolean(this.filter.query);
+    for (const [id, entry] of this.entries) {
+      let matched = true;
+      if (filterByContainer) {
+        matched = id === this.filter.containerId;
+      } else if (filterByQuery) {
+        const label = this.labelFor(id);
+        matched = this.cardMetadataMatches(entry.data, this.filter.query) ||
+          matchedLinkEndpoints.has(id) ||
+          this.matchedRefs.ids.has(id) ||
+          this.matchedRefs.names.has(entry.data.name) ||
+          this.matchedRefs.names.has(label);
+      }
+      entry.el.classList.toggle("is-dimmed", !matched);
+    }
+  }
+
   setInspected(key) {
     this.inspectedKey = key;
     for (const [linkId, link] of this.links) {
       const active = linkId === key;
       link.group.classList.toggle("inspected", active);
-      link.el.setAttribute("marker-end", active ? "url(#arrow-active)" : "url(#arrow)");
+      link.el.setAttribute("marker-end", this.markerForLink(link, active));
     }
   }
 
@@ -568,12 +715,16 @@ export class Topology {
     const key = linkKey(message);
     if (!this.links.has(key)) {
       const active = key === this.inspectedKey;
-      const group = svg("g", { class: active ? "link-group inspected" : "link-group" });
+      const dimmed = !this.linkMatches(message);
+      const classes = ["link-group"];
+      if (active) classes.push("inspected");
+      if (dimmed) classes.push("is-dimmed");
+      const group = svg("g", { class: classes.join(" ") });
       group.style.display = "none";
       const el = svg("path", {
         class: "link",
         fill: "none",
-        "marker-end": active ? "url(#arrow-active)" : "url(#arrow)",
+        "marker-end": this.markerForLink({ dimmed }, active),
       });
       const hitEl = svg("path", {
         class: "link-hit",
@@ -590,8 +741,9 @@ export class Topology {
       group.append(el, hitEl);
       this.linksSvg.append(group);
       this.links.set(key, {
-        ...message, group, el, hitEl, offset: null, path: null,
+        ...message, group, el, hitEl, offset: null, path: null, dimmed,
       });
+      if (this.filter.query && !dimmed) this.applyFilterStyles();
     }
     this.renderLinks();
   }
@@ -609,6 +761,7 @@ export class Topology {
     }
     this.dots = this.dots.filter((dot) => dot.key !== key);
     link.group.remove();
+    if (this.filter.query && !this.filter.containerId) this.applyFilterStyles();
   }
 
   borderPoint(box, target) {
@@ -750,6 +903,7 @@ export class Topology {
     const start = performance.now();
     for (let index = 0; index < count; index += 1) {
       const dot = svg("circle", {
+        class: link.dimmed ? "packet-dot is-dimmed" : "packet-dot",
         r: radius, fill: COLORS.link, "fill-opacity": 0.72,
         stroke: "#ffffff", "stroke-width": 0.75,
         cx: -20, cy: -20,
@@ -808,7 +962,7 @@ export class Topology {
       }
     }
     this.comets = aliveComets;
-    for (const comet of arrived) comet.onArrive?.();
+    for (const comet of arrived) comet.onArrive?.(comet);
 
     if (this.dots.length || this.comets.length) {
       requestAnimationFrame(this.step);
@@ -819,10 +973,10 @@ export class Topology {
 
   // --- eBPF comets --------------------------------------------------------
 
-  pulseBadge(category) {
+  pulseBadge(category, { skipAnimation = false } = {}) {
     const badge = this.sources.querySelector(
       '[data-category="' + category + '"]');
-    if (badge) {
+    if (badge && !skipAnimation && this.categoryAllowed(category)) {
       badge.classList.remove("pulse");
       void badge.offsetWidth;
       badge.classList.add("pulse");
@@ -831,8 +985,9 @@ export class Topology {
     return badge;
   }
 
-  pulse(category, nodeId) {
-    const badge = this.pulseBadge(category);
+  pulse(category, nodeId, event = null) {
+    const dimmed = !this.cometMatches({ category, nodeId, event });
+    const badge = this.pulseBadge(category, { skipAnimation: dimmed });
     if (!badge || document.hidden) return;
     const key = category + "|" + nodeId;
     const now = performance.now();
@@ -845,9 +1000,11 @@ export class Topology {
       category,
       nodeId,
       badge,
+      event,
       toCenter: false,
       duration: 1600,
-      onArrive: () => {
+      onArrive: (comet) => {
+        if (comet.dimmed) return;
         const entry = this.entries.get(nodeId);
         if (entry) {
           entry.el.classList.add("arrival");
@@ -885,9 +1042,11 @@ export class Topology {
     return { from, to };
   }
 
-  launchComet({ category, nodeId, badge, boxRef = null, toCenter = false,
-                duration = 1600, onArrive = null }) {
-    const sourceBadge = badge || this.pulseBadge(category);
+  launchComet({ category, nodeId, badge, boxRef = null, event = null,
+                containerData = null, toCenter = false, duration = 1600,
+                onArrive = null }) {
+    const dimmed = !this.cometMatches({ category, nodeId, event, containerData });
+    const sourceBadge = badge || this.pulseBadge(category, { skipAnimation: dimmed });
     if (!sourceBadge) return false;
     const from = this.badgeOrigin(sourceBadge);
     const to = this.cometTarget(nodeId, boxRef, toCenter, from);
@@ -911,12 +1070,15 @@ export class Topology {
       r: 6.5, fill: color, stroke: "#ffffff", "stroke-width": 1.5,
       cx: from.x, cy: from.y,
     });
-    const group = svg("g", { class: "ebpf-layer-dot" });
+    const group = svg("g", {
+      class: dimmed ? "ebpf-layer-dot is-dimmed" : "ebpf-layer-dot",
+    });
     group.append(tail, head);
     this.ebpfSvg.append(defs, group);
 
     const comet = {
-      category, nodeId, badge: sourceBadge, boxRef, toCenter,
+      category, nodeId, badge: sourceBadge, boxRef, event, containerData,
+      toCenter, dimmed,
       group, defs, head, tail, gradient,
       lastFrom: from, lastTo: to,
       started: performance.now(),

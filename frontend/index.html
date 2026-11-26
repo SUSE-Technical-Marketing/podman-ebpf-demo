@@ -57,9 +57,37 @@
       <div class="feed-view">
         <div class="feed-head">
           <h2>$events</h2>
+          <button id="filter-toggle" class="btn-filter" type="button" aria-expanded="false" aria-controls="filter-menu">
+            <svg class="filter-icon" viewBox="0 -960 960 960" aria-hidden="true"><path d="M400-240v-80h160v80H400ZM240-440v-80h480v80H240ZM120-640v-80h720v80H120Z"/></svg>
+            <span class="filter-btn-label">$filter</span>
+            <span class="filter-badge" id="filter-badge" hidden></span>
+          </button>
+          <form class="filter-menu" id="filter-menu" hidden>
+            <div class="filter-field">
+              <span class="filter-label">$filter_category</span>
+              <div class="filter-chips" id="filter-categories">$filter_categories</div>
+            </div>
+            <label class="filter-field">
+              <span class="filter-label">$filter_container</span>
+              <select id="filter-container" autocomplete="off">
+                <option value="">$filter_all_text</option>
+              </select>
+            </label>
+            <label class="filter-field">
+              <span class="filter-label">$filter_search</span>
+              <input id="filter-search" type="search" autocomplete="off" placeholder="$filter_search_placeholder_text">
+            </label>
+            <div class="filter-actions">
+              <button id="filter-action" class="btn primary" type="submit" data-mode="apply">
+                <span class="filter-label-apply">$filter_apply</span>
+                <span class="filter-label-disable">$filter_disable</span>
+              </button>
+            </div>
+          </form>
         </div>
         <ul class="feed" id="feed">
-          <li class="feed-empty">$empty_feed</li>
+          <li class="feed-empty" id="feed-empty">$empty_feed</li>
+          <li class="feed-empty" id="feed-empty-filtered" hidden>$empty_filtered</li>
         </ul>
       </div>
       <div class="inspector-view" id="inspector" hidden>

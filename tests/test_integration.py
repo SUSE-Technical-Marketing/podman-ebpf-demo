@@ -139,6 +139,15 @@ async def _index_page():
         assert 'data-category="delete"' in page
         assert 'Packet Inspector <span class="i18n-secondary" lang="ja">パケット検査</span>' in page
         assert 'id="inspector-plumbing"' in page
+        assert 'id="filter-toggle"' in page
+        assert 'id="filter-action"' in page
+        assert 'Filter <span class="i18n-secondary" lang="ja">フィルタ</span>' in page
+        assert 'Apply Filters <span class="i18n-secondary" lang="ja">フィルタ適用</span>' in page
+        assert 'Disable Filters <span class="i18n-secondary" lang="ja">フィルタ解除</span>' in page
+        assert '<option value="">All / すべて</option>' in page
+        assert 'class="filter-chip" data-category="openat" aria-pressed="false"' in page
+        assert 'id="filter-search"' in page
+        assert 'id="feed-empty-filtered"' in page
 
         styles = await client.get("/static/styles.css")
         assert styles.status == 200
@@ -149,6 +158,8 @@ async def _index_page():
         assert 'lang="ja"' not in page
         assert '<option value="random" selected>Random</option>' in page
         assert "Worker" in page and "ワーカー" not in page
+        assert '<option value="">All</option>' in page
+        assert "Apply Filters" in page and "フィルタ適用" not in page
 
 
 def test_events_feed():
