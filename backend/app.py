@@ -9,6 +9,7 @@ import time
 
 from aiohttp import WSMsgType, web
 
+from .capture import CaptureError, CaptureManager, resolve_target
 from .config import (CORE_IMAGES, CORE_STACK, DEFAULT_MAX_CONTAINERS,
                      SPAWN_TEMPLATES, Settings)
 from .i18n import I18n
@@ -59,6 +60,7 @@ class Backend:
         self.podman = Podman(settings)
         self.hub = Hub()
         self.tracer = IgTracer(settings, self.ingest)
+        self.capture = CaptureManager(settings, self.state)
         self.lock = asyncio.Lock()
         self._sync_lock = asyncio.Lock()
         self.template = (settings.frontend_dir / "index.html").read_text()
@@ -114,6 +116,8 @@ class Backend:
                 })
             for message in disconnects:
                 self.hub.broadcast("traffic", message)
+            if deleted:
+                await self.capture.stop_for_containers({c.id for c in deleted})
 
     async def watch_podman_events(self):
         async for event in self.podman.events():
@@ -294,6 +298,56 @@ async def ws_traffic(request):
     return await _ws(request, "traffic", lambda b: b.traffic_snapshot())
 
 
+async def ws_capture(request):
+    backend = request.app[BACKEND]
+    try:
+        target = resolve_target(
+            backend.state,
+            request.query.get("src", ""),
+            request.query.get("dst", ""),
+            request.query.get("port", ""),
+        )
+    except CaptureError as exc:
+        return web.json_response({"error": str(exc)}, status=exc.status)
+
+    ws = web.WebSocketResponse(heartbeat=15.0)
+    await ws.prepare(request)
+    try:
+        session = await backend.capture.start(target)
+    except Exception as exc:  # noqa: BLE001 - capture failures must be non-fatal
+        await ws.send_json({"type": "error", "error": str(exc)})
+        await ws.close()
+        return ws
+
+    await ws.send_json({
+        "type": "started",
+        "src_name": target.src_name,
+        "dst_name": target.dst_name,
+        "port": target.port,
+    })
+
+    async def pump():
+        while True:
+            item = await session.queue.get()
+            if item is None:
+                await ws.close()
+                return
+            try:
+                await ws.send_json(item)
+            except (ConnectionResetError, RuntimeError):
+                return
+
+    sender = asyncio.create_task(pump())
+    try:
+        async for message in ws:
+            if message.type in (WSMsgType.ERROR, WSMsgType.CLOSE):
+                break
+    finally:
+        sender.cancel()
+        await backend.capture.stop(session)
+    return ws
+
+
 async def create_container(request):
     backend = request.app[BACKEND]
     template = "random"
@@ -336,6 +390,7 @@ def create_app(backend: Backend) -> web.Application:
     app.router.add_get("/", index)
     app.router.add_get("/events", ws_events)
     app.router.add_get("/traffic", ws_traffic)
+    app.router.add_get("/capture", ws_capture)
     app.router.add_post("/container", create_container)
     app.router.add_delete("/container/{cid}", delete_container)
     app.router.add_post("/reset", reset_demo)
@@ -369,6 +424,7 @@ async def serve(settings: Settings) -> int:
     finally:
         for task in tasks:
             task.cancel()
+        await backend.capture.stop()
         await runner.cleanup()
         await backend.podman.close()
     return 1  # crash-only: Podman restarts the visualizer container

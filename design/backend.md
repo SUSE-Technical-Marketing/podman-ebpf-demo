@@ -37,7 +37,19 @@ Spawns 4 `ig run` subprocesses with a raised `asyncio` line buffer (above the 64
 
 **Container matching**: Matches `runtime.containerId` against Podman's 64-char container ID (ignoring `role == "internet"` so the offline `wan-sink` helper does not emit container-scoped eBPF entries).
 
-**Crash-only supervision**: Drains both `stdout` and `stderr`, yielding periodically to the event loop when draining buffered stdout lines so no gadget burst can starve HTTP/WebSocket handlers. If any `ig` process or the Podman event stream exits unexpectedly, the backend exits non-zero so Podman restarts the container.
+**Crash-only supervision**: Drains both `stdout` and `stderr`, yielding periodically to the event loop when draining buffered stdout lines so no gadget burst can starve HTTP/WebSocket handlers. If any of the 4 core `ig` processes or the Podman event stream exits unexpectedly, the backend exits non-zero so Podman restarts the container.
+
+## On-Demand Packet Capture (`backend/capture.py`)
+
+Clicking a TCP flow arrow opens `WS /capture?src=<id>&dst=<id>&port=<port>`, managed by `CaptureManager`:
+
+- **Single active capture**: Guarded by an `asyncio.Lock`; at most one `ig run tcpdump` subprocess runs at a time. Starting a new capture stops any previous one first (sending `{type: "ended", reason: "replaced"}`).
+- **Server-side filter construction**: The backend validates `src` and `dst` against `State.containers` (or `"internet"`, rejecting `src == dst`, two `"internet"` endpoints, or invalid ports outside `1..65535`) and constructs `--pf` itself so no user-supplied BPF expressions reach `ig`:
+  - Container-to-container: `ip host <src_ip> and ip host <dst_ip> and ip tcp port <port>`
+  - Either end `"internet"`: `ip host <container_ip> and ip tcp port <port>` (covers both offline `wan-sink` and real external IPs).
+- **Single-veth attachment**: Passes `--containername <name>` (preferring `dst` when concrete, else `src`) with `--snaplen 1024 -o json` and the cached `ig` version tag, so each packet is captured once in both directions without duplicates.
+- **Stdlib Ethernet/IPv4/TCP decoding**: Parses hex `payload` frames with `struct.unpack` (respecting IPv4 total length to exclude Ethernet padding) into structured JSON (`ts`, `src_ip`, `src_port`, `dst_ip`, `dst_port`, `src_name`, `dst_name`, `direction`, `flags`, `ttl`, `win`, `seq`, `ack`, `size`, `payload_len`, `payload` sanitized to printable ASCII/newlines capped at 512 chars).
+- **Non-fatal isolation & graceful teardown**: Unexpected exit of `ig tcpdump` reports `{type: "error"}` to the client without crashing the backend. Stopping a capture (on WS close, replacement, target container deletion, `POST /reset`, or server shutdown) sends `SIGTERM` and waits up to `3.0s` so `ig` cleanly detaches its TC BPF filter before escalating to `SIGKILL`.
 
 ## State & Edge Model (`backend/state.py`)
 
@@ -59,6 +71,7 @@ Spawns 4 `ig run` subprocesses with a raised `asyncio` line buffer (above the 64
 | `GET /static/*` | Static CSS, font, and vanilla JS files. |
 | `WS /events` | Initial `{type: "snapshot", containers, events}`, then `container_create`, `container_delete`, and throttled eBPF feed entries `{type: "ebpf", category, container_id, container_name, probe_label, src, dst, port, meta, ts}`. `container_name`/`src`/`dst` are display names, `probe_label` is `{primary, secondary, lang}` (server-translated), `src`/`dst`/`port` are set for `tcp`/`close` entries. Containers carry `{id, name, ip, image, role, role_label}`. |
 | `WS /traffic` | Initial `{type: "snapshot", links}`, then `{type: "connect"|"packet"|"disconnect", src, dst, port, bytes?, ts}`. |
+| `WS /capture` | On-demand live packet capture for query params `src`, `dst`, `port`. Sends `{type: "started", src_name, dst_name, port}`, then decoded `{type: "packet", ...}` messages, and `{type: "ended", reason}` or `{type: "error", error}` on stop/failure. Returns `400`/`404` on invalid endpoints or port. |
 | `POST /container` | Optional JSON `{"template": "random"|"worker"|"load-gen"|"queue"|"database"}` (default `random`; `random` chooses one of the concrete templates; `queue`/`database` spawn a Valkey/Postgres instance). Returns `201 {id, name, ip, image, role}`, or `429` at the container cap. |
 | `DELETE /container/{id}` | Deletes any `com.suse.ebpf-demo=true` container (including DB/Valkey/API) except `wan-sink` (`role == "internet"`). Returns `204`, or `404` otherwise. |
 | `POST /reset` | Deletes all `com.suse.ebpf-demo=true` containers (`v=true`) and recreates the core stack. Returns `200`. |

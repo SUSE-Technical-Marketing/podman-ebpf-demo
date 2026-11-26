@@ -11,11 +11,12 @@
 ### Visualizer (`Containerfile`)
 - Base: `registry.suse.com/bci/python:3.11` (or `3.12`), `x86_64`.
 - Installs pinned `aiohttp` and copies `backend/` and `frontend/`.
-- Installs the pinned `ig` v0.58.0 (`linux-amd64`) binary and pre-pulls all 4 gadgets at tag `v0.58.0` into `/var/lib/ig/oci-store` (the backend still derives the tag from `ig version` so bare-metal hosts with another ig work):
+- Installs the pinned `ig` v0.58.0 (`linux-amd64`) binary and pre-pulls all 5 gadgets at tag `v0.58.0` into `/var/lib/ig/oci-store` (the backend still derives the tag from `ig version` so bare-metal hosts with another ig work):
   - `ghcr.io/inspektor-gadget/gadget/trace_tcp:<ig-version>`
   - `ghcr.io/inspektor-gadget/gadget/top_tcp:<ig-version>`
   - `ghcr.io/inspektor-gadget/gadget/trace_open:<ig-version>`
   - `ghcr.io/inspektor-gadget/gadget/trace_exec:<ig-version>`
+  - `ghcr.io/inspektor-gadget/gadget/tcpdump:<ig-version>`
 - `ENTRYPOINT ["python3", "-m", "backend.app"]` so CLI flags (`--lang ja`, `--lang none`, `--max-containers 16`) pass straight through.
 
 ### Offline Export (`deploy/export-offline.sh`)
@@ -44,7 +45,7 @@ Builds/pulls all 4 `x86_64` images using fully qualified references (`localhost/
 Favor integration tests over unit tests; no runtime mock mode is maintained.
 
 ### 1. Pre-Recorded Fixtures (`tests/fixtures/`)
-Real `ig` JSONL outputs (`trace_tcp`, `top_tcp`, `trace_open`, `trace_exec`) and Podman API responses (`podman_network.json`, `podman_containers_compat.json`, `podman_events.jsonl`) recorded via `scripts/record-fixtures.sh`, plus `top_tcp_egress_derived.jsonl`/`trace_tcp_egress_derived.jsonl` for external egress coverage.
+Real `ig` JSONL outputs (`trace_tcp`, `top_tcp`, `trace_open`, `trace_exec`, `tcpdump`) and Podman API responses (`podman_network.json`, `podman_containers_compat.json`, `podman_events.jsonl`) recorded on SLE 15 SP7, plus `top_tcp_egress_derived.jsonl`/`trace_tcp_egress_derived.jsonl` for external egress coverage.
 
 ### 2. Backend Integration Tests (`tests/test_integration.py`)
 Runs the real `aiohttp` application against a fake Podman HTTP handler served on a short-path Unix socket (assigning IPs on `start`, honoring label filters, tracking images, and streaming Podman events), with `ig` spawning disabled in HTTP/WS tests and tested separately via a fake `ig` executable on `PATH`, replaying `tests/fixtures/` through the real parsers and state machine:
@@ -52,10 +53,10 @@ Runs the real `aiohttp` application against a fake Podman HTTP handler served on
 - `WS /events` delivers initial snapshots (with bounded history replay), container create/delete, allowlisted `openat`, normalized and `MAX_META`-truncated `execve`, `tcp` (`connect`/`accept`) and `close` events with `category`, `container_id`, `probe_label`, and `ts`, throttling, and bounded client queue overflow.
 - `WS /traffic` delivers `connect`, deduplicated `packet` deltas with accumulated byte totals, and deterministic TTL/delete `disconnect` across container and `"internet"` edges (including `wan-sink` deletion and IPv4-mapped IPv6/loopback/ephemeral/self-edge filtering).
 - `POST /container` covers default `random` and every concrete template (`worker`, `load-gen`, `queue`, `database`), auto-incremented names, malformed JSON (`400`), Podman/IP-assignment failures (`500`), container cap (`429`, clamped to subnet capacity) including concurrent race serialization, and per-container memory limits; `DELETE /container/{id}` deletes core and spawned containers with `timeout=1&v=true` and returns `404` for non-demo containers and `wan-sink`; `POST /reset` restores missing core containers cleanly under concurrent requests.
-- Startup offline-image checks, `Podman.events()` / `watch_podman_events()` replaying `podman_events.jsonl`, and `IgTracer` command flags, stdout ingestion, stderr draining, and crash-on-exit supervision.
+- Startup offline-image checks, `Podman.events()` / `watch_podman_events()` replaying `podman_events.jsonl`, `IgTracer` command flags, stdout ingestion, stderr draining, and crash-on-exit supervision, plus `tcpdump` packet decoding and `WS /capture` (CLI flags, 4-tuple and `"internet"` filters, validation, single-capture `SIGTERM` replacement, container-delete termination, and non-fatal exit handling) replaying `tcpdump.jsonl`.
 
 ### 3. Runner (`Makefile`)
 `make test` bootstraps `.venv` from `requirements.txt` and runs the integration tests, `make smoke` runs the live smoke test, `make demo-app`/`make visualizer` build the two images, `make record` wraps `scripts/record-fixtures.sh`, `make stop` tears the demo down.
 
 ### 4. Live End-to-End Smoke Test (`tests/smoke_e2e.sh`, `tests/smoke_ws.py`)
-Runs offline on SLE 15 SP7 and Tumbleweed: executes `deploy/start.sh`, verifies live WebSocket telemetry (TCP + `openat` + `execve`) with `tests/smoke_ws.py` executed inside the visualizer image, spawns a container, deletes `postgres-db` (verifying fast teardown and no leaked volumes), triggers `POST /reset`, and checks recovery.
+Runs offline on SLE 15 SP7 and Tumbleweed: executes `deploy/start.sh`, verifies live WebSocket telemetry (TCP + `openat` + `execve`) and on-demand `WS /capture` packet inspection with `tests/smoke_ws.py` executed inside the visualizer image, spawns a container, deletes `postgres-db` (verifying fast teardown and no leaked volumes), triggers `POST /reset`, and checks recovery.

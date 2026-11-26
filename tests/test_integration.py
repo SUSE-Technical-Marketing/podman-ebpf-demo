@@ -10,6 +10,7 @@ import pytest
 from conftest import demo, fixture_lines, recv_idle, recv_until
 
 from backend.app import MAX_META, QUEUE_SIZE, Hub, parse_args
+from backend.capture import decode_packet
 from backend.config import CORE_IMAGES, Settings
 from backend.i18n import I18n
 from backend.ig_tracer import IgTracer, gadget_tag
@@ -672,3 +673,150 @@ def test_ig_tracer_supervision(tmp_path, monkeypatch, capsys):
     asyncio.run(run())
     captured = capsys.readouterr()
     assert "ig[top_tcp] stderr-notice:" in captured.err
+
+
+def test_decode_tcpdump_fixture():
+    state = State(I18n("none"), cap=16, edge_ttl=5.0, throttle=0.0)
+    state.sync([
+        Container(id=WORKER, name="probe-client", image="img",
+                  role="worker", ip="10.89.0.3"),
+        Container(id=SERVER, name="probe-server", image="img",
+                  role="api-gateway", ip="10.89.0.2"),
+    ])
+    lines = fixture_lines("tcpdump.jsonl")
+    decoded = [decode_packet(json.loads(line), state, 8080) for line in lines]
+    assert len(decoded) == 28
+    assert all(pkt is not None for pkt in decoded)
+
+    data_pkts = [p for p in decoded if p["payload_len"] > 0]
+    plumbing = [p for p in decoded if p["payload_len"] == 0]
+    assert len(data_pkts) == 8
+    assert len(plumbing) == 20
+
+    # Verify HTTP request headers, JSON body, response headers, and response JSON.
+    assert data_pkts[0]["direction"] == "c2s"
+    assert data_pkts[0]["src_name"] == "probe-client"
+    assert data_pkts[0]["dst_name"] == "probe-server"
+    assert data_pkts[0]["flags"] == "P."
+    assert data_pkts[0]["ttl"] == 64
+    assert data_pkts[0]["win"] > 0
+    assert data_pkts[0]["payload"].startswith("POST /jobs HTTP/1.1\n")
+    assert '"source": "probe-client"' in data_pkts[1]["payload"]
+    assert data_pkts[2]["direction"] == "s2c"
+    assert data_pkts[2]["payload"].startswith("HTTP/1.1 200 OK\n")
+    assert '"id": "job-42"' in data_pkts[3]["payload"]
+
+    # Non-TCP, malformed, and truncated frames are dropped safely.
+    assert decode_packet({}, state, 8080) is None
+    assert decode_packet({"payload": "zzzz"}, state, 8080) is None
+    assert decode_packet({"payload": "00" * 10}, state, 8080) is None
+    arp_frame = "ff" * 12 + "0806" + "00" * 30
+    assert decode_packet({"payload": arp_frame}, state, 8080) is None
+
+
+def test_ws_capture(tmp_path, monkeypatch):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    args_log = tmp_path / "capture_args.jsonl"
+    sig_log = tmp_path / "capture_sigs.txt"
+    fixture_path = tmp_path / "tcpdump.jsonl"
+    fixture_path.write_text("\n".join(fixture_lines("tcpdump.jsonl")) + "\n")
+
+    fake_ig = bin_dir / "ig"
+    fake_ig.write_text(
+        f"#!{sys.executable}\n"
+        "import json, os, signal, sys, time\n"
+        f"ARGS_LOG = {str(args_log)!r}\n"
+        f"SIG_LOG = {str(sig_log)!r}\n"
+        f"FIXTURE = {str(fixture_path)!r}\n"
+        "if sys.argv[1:] == ['version']:\n"
+        "    print('ig version v0.58.0')\n"
+        "    sys.exit(0)\n"
+        "def on_term(signum, _frame):\n"
+        "    with open(SIG_LOG, 'a') as f:\n"
+        "        f.write(f'{signum}\\n')\n"
+        "    sys.exit(0)\n"
+        "signal.signal(signal.SIGTERM, on_term)\n"
+        "with open(ARGS_LOG, 'a') as f:\n"
+        "    f.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+        "if os.environ.get('FAKE_CAPTURE_FAIL') == '1':\n"
+        "    print('simulated bpf failure', file=sys.stderr, flush=True)\n"
+        "    sys.exit(4)\n"
+        "for line in open(FIXTURE):\n"
+        "    sys.stdout.write(line)\n"
+        "    sys.stdout.flush()\n"
+        "time.sleep(10)\n"
+    )
+    fake_ig.chmod(fake_ig.stat().st_mode | stat.S_IXUSR)
+    monkeypatch.setenv("PATH", f"{bin_dir}:{os.environ.get('PATH', '')}")
+
+    async def run():
+        async with demo(preseed_fixtures=True) as (backend, client, fake):
+            # Validation failures before WS upgrade.
+            assert (await client.get(f"/capture?src={WORKER}&dst={SERVER}&port=0")).status == 400
+            assert (await client.get(f"/capture?src={WORKER}&dst={SERVER}&port=abc")).status == 400
+            assert (await client.get(f"/capture?src={WORKER}&dst={WORKER}&port=8080")).status == 400
+            assert (await client.get("/capture?src=internet&dst=internet&port=80")).status == 400
+            assert (await client.get(f"/capture?src={'0'*64}&dst={SERVER}&port=8080")).status == 404
+
+            # Container-to-container capture streams started + decoded packets.
+            ws1 = await client.ws_connect(f"/capture?src={WORKER}&dst={SERVER}&port=8080")
+            started = await ws1.receive_json(timeout=2.0)
+            assert started == {
+                "type": "started", "src_name": "rec-worker",
+                "dst_name": "rec-server", "port": 8080,
+            }
+            pkts = await recv_until(ws1, lambda ms: len(ms) >= 28)
+            assert any("POST /jobs HTTP/1.1" in p.get("payload", "") for p in pkts)
+
+            # Opening a second capture ("internet" peer) replaces and SIGTERMs the first.
+            ws2 = await client.ws_connect(f"/capture?src={WORKER}&dst=internet&port=8443")
+            started2 = await ws2.receive_json(timeout=2.0)
+            assert started2["src_name"] == "rec-worker"
+            assert started2["dst_name"] == "Internet"
+            assert started2["port"] == 8443
+
+            ended1 = await recv_until(ws1, lambda ms: any(m.get("type") == "ended" for m in ms))
+            assert ended1[-1] == {"type": "ended", "reason": "replaced"}
+            await ws1.close()
+
+            # Wait until the second ig process is streaming before deleting WORKER.
+            await recv_until(ws2, lambda ms: any(m.get("type") == "packet" for m in ms))
+            assert (await client.delete("/container/" + WORKER)).status == 204
+            ended2 = await recv_until(ws2, lambda ms: any(m.get("type") == "ended" for m in ms))
+            assert ended2[-1] == {"type": "ended", "reason": "container_deleted"}
+            await ws2.close()
+
+            # Unexpected ig exit reports error without crashing the backend.
+            monkeypatch.setenv("FAKE_CAPTURE_FAIL", "1")
+            api_id = next(c.id for c in backend.state.containers.values()
+                          if c.name == "api-gateway")
+            ws3 = await client.ws_connect(f"/capture?src={api_id}&dst={SERVER}&port=8080")
+            await ws3.receive_json(timeout=2.0)  # started
+            err_msgs = await recv_until(ws3, lambda ms: any(m.get("type") == "error" for m in ms))
+            assert "exited (4)" in err_msgs[-1]["error"]
+            await ws3.close()
+            assert (await client.get("/")).status == 200
+
+            # Verify exact ig CLI invocations and graceful SIGTERM teardown.
+            recorded = [json.loads(line) for line in args_log.read_text().splitlines()]
+            assert len(recorded) == 3
+            c2c = recorded[0]
+            assert c2c[:2] == ["run", "ghcr.io/inspektor-gadget/gadget/tcpdump:v0.58.0"]
+            assert "--containername" in c2c and c2c[c2c.index("--containername") + 1] == "rec-server"
+            assert "--pf" in c2c and c2c[c2c.index("--pf") + 1] == (
+                "ip host 10.89.0.3 and ip host 10.89.0.2 and ip tcp port 8080"
+            )
+            assert "--snaplen" in c2c and c2c[c2c.index("--snaplen") + 1] == "1024"
+            assert "--pull=never" in c2c and "--verify-image=false" in c2c
+            assert "-o" in c2c and c2c[c2c.index("-o") + 1] == "json"
+
+            inet = recorded[1]
+            assert inet[inet.index("--containername") + 1] == "rec-worker"
+            assert inet[inet.index("--pf") + 1] == "ip host 10.89.0.3 and ip tcp port 8443"
+
+            sigs = [int(s) for s in sig_log.read_text().splitlines() if s.strip()]
+            assert len(sigs) >= 2 and all(s == 15 for s in sigs)
+
+    asyncio.run(run())
+

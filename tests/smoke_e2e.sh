@@ -31,6 +31,12 @@ if ! run_py telemetry; then
   die "no live telemetry"
 fi
 
+echo "==> verifying on-demand packet capture"
+if ! run_py capture; then
+  podman logs --tail 40 ebpf-demo-visualizer >&2 || true
+  die "WS /capture failed"
+fi
+
 echo "==> spawning a container"
 run_py create || die "POST /container failed"
 

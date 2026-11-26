@@ -62,6 +62,35 @@ async def telemetry():
             await packets.close()
 
 
+async def capture():
+    async with aiohttp.ClientSession() as session:
+        events = await session.ws_connect(URL + "/events")
+        snap = await events.receive_json(timeout=10)
+        await events.close()
+        by_name = {c["name"]: c["id"] for c in snap.get("containers", [])}
+        src = by_name.get("traffic-gen")
+        dst = by_name.get("api-gateway")
+        if not src or not dst:
+            print(f"missing core containers: {sorted(by_name)}", file=sys.stderr)
+            return False
+        ws = await session.ws_connect(
+            f"{URL}/capture?src={src}&dst={dst}&port=8080")
+        try:
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + 15
+            while loop.time() < deadline:
+                msg = await ws.receive_json(timeout=deadline - loop.time())
+                if msg.get("type") == "packet" and msg.get("payload_len", 0) > 0:
+                    return True
+                if msg.get("type") in ("ended", "error"):
+                    print(f"capture stopped early: {msg}", file=sys.stderr)
+                    return False
+            print("timed out waiting for captured payload packet", file=sys.stderr)
+            return False
+        finally:
+            await ws.close()
+
+
 async def create():
     async with aiohttp.ClientSession() as session:
         response = await session.post(URL + "/container",
@@ -73,7 +102,8 @@ async def create():
 
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "telemetry"
-    ok = asyncio.run(telemetry() if mode == "telemetry" else create())
+    fn = {"telemetry": telemetry, "capture": capture, "create": create}[mode]
+    ok = asyncio.run(fn())
     return 0 if ok else 1
 
 

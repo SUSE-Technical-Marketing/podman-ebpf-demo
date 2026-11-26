@@ -15,11 +15,11 @@ Scope constraints:
 
 ```text
 Browser (127.0.0.1:8080)
-   │  GET / (SSR HTML), WS /events, WS /traffic, POST/DELETE /container, POST /reset
+   │  GET / (SSR HTML), WS /events, WS /traffic, WS /capture, POST/DELETE /container, POST /reset
    ▼
-Visualizer (aiohttp + 4x ig run, --network=host --pid=host --cgroupns=host --privileged)
+Visualizer (aiohttp + 4x ig run + on-demand tcpdump, --network=host --pid=host --cgroupns=host --privileged)
    ├── Podman Unix Socket (/run/podman/podman.sock) ──► Container inventory, events, create/delete
-   └── Linux Kernel eBPF (via ig) ──► trace_tcp, top_tcp, trace_open, trace_exec
+   └── Linux Kernel eBPF (via ig) ──► trace_tcp, top_tcp, trace_open, trace_exec, tcpdump (on-demand)
           │
           ▼
    Podman bridge network: ebpf-demo (netavark)

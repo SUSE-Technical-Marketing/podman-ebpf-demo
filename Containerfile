@@ -12,7 +12,7 @@ RUN set -exo pipefail; \
 
 # Pull the gadgets at build time so the booth needs no network.
 RUN set -e; \
-    for gadget in trace_tcp top_tcp trace_open trace_exec; do \
+    for gadget in trace_tcp top_tcp trace_open trace_exec tcpdump; do \
       ig image pull "ghcr.io/inspektor-gadget/gadget/$gadget:$IG_VERSION"; \
     done
 
